@@ -6,8 +6,8 @@
 static bool recording = false;
 static SkThread thread = NULL;
 
-#define WIDTH sk_get_screen_width()
-#define HEIGHT sk_get_screen_height()
+#define WIDTH sk_screen_width()
+#define HEIGHT sk_screen_height()
 
 #define MACRO_MAX_EVENTS 32768 * 2
 #define DEAD_TIME_LIMIT 250.0
@@ -74,7 +74,7 @@ static void macro_clock_reset(void) {
 static unsigned long macro_now_us(void) {
   if (!macro_clock_valid)
     macro_clock_reset();
-  double ms = sk_timer_end(macro_clock);
+  double ms = sk_timer_elapsed(macro_clock);
   if (ms < 0.0)
     ms = 0.0;
   return (unsigned long long)(ms * 1000.0);
@@ -142,15 +142,15 @@ static int macro_last_mx = -1, macro_last_my = -1;
 static void *recorder_loop(void *arg) {
   while (recording) {
     SkKeyEvent ke;
-    while (sk_poll_key(&ke))
+    while (sk_key_poll(&ke))
       record_push_key(&ke);
 
     SkMouseEvent me;
-    while (sk_poll_mouse(&me))
+    while (sk_mouse_poll(&me))
       record_push_mouse(&me);
 
     {
-      SkPos _mp = sk_get_cursor_pos();
+      SkPos _mp = sk_mouse_pos();
       if (_mp.x != macro_last_mx || _mp.y != macro_last_my) {
         SkMouseEvent _me;
         memset(&_me, 0, sizeof(_me));
@@ -205,15 +205,15 @@ static void held_remove(int vk) {
 
 static void release_everything(void) {
   for (int i = 0; i < held_count; i++)
-    sk_emit_key(held_keys[i], false);
+    sk_key_emit(held_keys[i], false);
   held_count = 0;
-  sk_emit_key(VK_SHIFT, false);
-  sk_emit_key(VK_CONTROL, false);
-  sk_emit_key(VK_MENU, false);
-  sk_emit_key(VK_LWIN, false);
-  sk_emit_key(VK_RWIN, false);
+  sk_key_emit(VK_SHIFT, false);
+  sk_key_emit(VK_CONTROL, false);
+  sk_key_emit(VK_MENU, false);
+  sk_key_emit(VK_LWIN, false);
+  sk_key_emit(VK_RWIN, false);
   for (int b = 1; b <= 5; b++)
-    sk_emit_mouse_button(b, false);
+    sk_mouse_emit_button(b, false);
 }
 
 static bool is_macro_control_chord(int vk, int mods) {
@@ -239,9 +239,9 @@ static void *playback_loop(void *arg) {
     for (int i = 0; i < event_count && playing; i++) {
       const MacroEvent *m = &events[i];
       double target_ms = (double)(m->t_us - t0) / 1000.0;
-      double cur_ms = sk_timer_end(start);
+      double cur_ms = sk_timer_elapsed(start);
       double wait_ms = target_ms - cur_ms;
-      if (sk_config_get_setting_bool(MACRO_REMOVE_DEAD_TIME_KEY) &&
+      if (sk_config_setting_get_bool(MACRO_REMOVE_DEAD_TIME_KEY) &&
           wait_ms > DEAD_TIME_LIMIT)
         wait_ms = 0.0;
       if (wait_ms > 0.0)
@@ -251,28 +251,28 @@ static void *playback_loop(void *arg) {
           continue;
         if (m->down && is_macro_control_chord(m->a, m->mods))
           continue;
-        if (m->down && sk_replay_hotkey((SkKey){.vk = m->a, .mods = m->mods}))
+        if (m->down && sk_hotkey_replay((SkKey){.vk = m->a, .mods = m->mods}))
           continue;
-        sk_emit_key(m->a, m->down);
+        sk_key_emit(m->a, m->down);
         if (m->down)
           held_add(m->a);
         else
           held_remove(m->a);
       } else if (m->type == EVT_MOUSE) {
         if (m->a != 0)
-          sk_emit_mouse_button(m->a, m->down);
+          sk_mouse_emit_button(m->a, m->down);
       } else {
         SkPos p = {m->x, m->y};
-        sk_move_to_pos(p);
+        sk_mouse_move_to(p);
       }
     }
     release_everything();
-    if (playing && sk_config_get_setting_bool(MACRO_INFINITE_PLAYBACK_KEY))
+    if (playing && sk_config_setting_get_bool(MACRO_INFINITE_PLAYBACK_KEY))
       continue;
     break;
   }
   release_everything();
-  sk_dismiss_overlay(MACRO_OVERLAY_NAME);
+  sk_overlay_dismiss(MACRO_OVERLAY_NAME);
   playing = false;
   play_thread = NULL;
   return NULL;
@@ -311,7 +311,7 @@ static bool macro_index_add(const char *filename) {
       break;
     }
   }
-  sk_free_string_list(&index);
+  sk_string_list_free(&index);
   return found || ski_store_append("macro", "macros", filename);
 }
 
@@ -344,7 +344,7 @@ static bool macro_save(const char *name) {
     if (ok)
       ok = macro_index_add(filename);
   }
-  sk_free_string_list(&lines);
+  sk_string_list_free(&lines);
   free(buf);
   return ok;
 }
@@ -360,7 +360,7 @@ static int macro_load(const char *name) {
   int count = 0;
   if (sscanf(lines.items[0], "%d", &count) != 1 || count < 0 ||
       count > MACRO_MAX_EVENTS) {
-    sk_free_string_list(&lines);
+    sk_string_list_free(&lines);
     return 0;
   }
   event_count = 0;
@@ -377,12 +377,12 @@ static int macro_load(const char *name) {
     m.t_us = t;
     record_push(&m);
   }
-  sk_free_string_list(&lines);
+  sk_string_list_free(&lines);
   return event_count;
 }
 
 static void macro_refresh_cache(void) {
-  sk_free_files_list(&macro_load_files);
+  sk_file_list_free(&macro_load_files);
   SkStringList index = ski_store_get_all("macro", "macros");
   if (index.count > 0) {
     macro_load_files.files = (FileItem *)calloc(index.count, sizeof(FileItem));
@@ -396,7 +396,7 @@ static void macro_refresh_cache(void) {
       }
     }
   }
-  sk_free_string_list(&index);
+  sk_string_list_free(&index);
 
   for (size_t i = 0; i <= (size_t)MAX_VISIBLE_ITEMS; i++)
     macro_file_name_ptrs[i] = NULL;
@@ -413,7 +413,7 @@ static void macro_refresh(PromptState *state) {
   int count = (int)macro_load_files.count;
   if (count > MAX_VISIBLE_ITEMS)
     count = MAX_VISIBLE_ITEMS;
-  sk_populate_listbox(.lb = state->lb, .filter = state->eb->filter,
+  sk_listbox_populate(.lb = state->lb, .filter = state->eb->filter,
                       .items = macro_file_name_ptrs, .count = count);
 }
 
@@ -446,7 +446,7 @@ static bool macro_load_ctrlenter(PromptState *state) {
         free(kept);
       }
     }
-    sk_free_string_list(&index);
+    sk_string_list_free(&index);
     macro_refresh_cache();
     macro_refresh(state);
   }
@@ -472,7 +472,7 @@ static void SaveMacro(void) {
 }
 
 static void LoadMacro(void) {
-  sk_window(.title = "Macro Load", .refresh = macro_refresh,
+  sk_prompt(.title = "Macro Load", .refresh = macro_refresh,
             .enter = macro_load_enter, .ctrl_enter = macro_load_ctrlenter,
             .auto_scale = true);
 }
@@ -488,14 +488,14 @@ static void PlayMacro(void) {
       sk_message(.message = "No macro loaded", .timeout = 3.0);
     }
     macro_show_overlay(playback_render);
-    sk_clear_key_queue();
-    sk_clear_mouse_queue();
+    sk_key_queue_clear();
+    sk_mouse_queue_clear();
     playing = true;
     if (!play_thread)
       play_thread = sk_thread_create(playback_loop, NULL);
     return;
   }
-  sk_dismiss_overlay(MACRO_OVERLAY_NAME);
+  sk_overlay_dismiss(MACRO_OVERLAY_NAME);
   playing = false;
   release_everything();
 }
@@ -503,15 +503,15 @@ static void PlayMacro(void) {
 static void record_toggle(void) {
   if (!recording) {
     macro_show_overlay(recording_render);
-    sk_clear_key_queue();
-    sk_clear_mouse_queue();
+    sk_key_queue_clear();
+    sk_mouse_queue_clear();
     reset_recording();
     recording = true;
     if (!thread)
       thread = sk_thread_create(recorder_loop, NULL);
     return;
   }
-  sk_dismiss_overlay(MACRO_OVERLAY_NAME);
+  sk_overlay_dismiss(MACRO_OVERLAY_NAME);
   recording = false;
 }
 
@@ -528,15 +528,15 @@ static void macro_select_current(const char *option, int index) {
 
 SKALD_FEATURE_INIT {
   init_macros();
-  sk_register_config_hotkey(.name = "Record Macro", .key = "Macro.record",
+  sk_config_hotkey_register(.name = "Record Macro", .key = "Macro.record",
                             .default_hotkey = "Ctrl+Alt+R",
                             .cb = record_toggle);
-  sk_register_config_hotkey(.name = "Play Macro", .key = "Macro.play",
+  sk_config_hotkey_register(.name = "Play Macro", .key = "Macro.play",
                             .default_hotkey = "Ctrl+Alt+P", .cb = PlayMacro);
 
-  sk_add_to_cc(.display_name = "Save Macro", .on_action = SaveMacro,
+  sk_cc_entry_add(.display_name = "Save Macro", .on_action = SaveMacro,
                .type = "Macro", .icon = "/save.png");
-  sk_add_to_cc(.display_name = "Load Macro", .on_action = LoadMacro,
+  sk_cc_entry_add(.display_name = "Load Macro", .on_action = LoadMacro,
                .type = "Macro", .icon = "/load.png");
 
   SkSettingsEntry *macro =

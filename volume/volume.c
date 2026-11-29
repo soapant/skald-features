@@ -184,7 +184,7 @@ static int parse_fraction(const char *text) {
 }
 
 static int run_parse(const char *cmd) {
-  char *output = sk_run_terminal_command_blocking((char *)cmd);
+  char *output = sk_terminal_run_blocking((char *)cmd);
   if (!output)
     return -1;
   int volume = parse_fraction(output);
@@ -287,19 +287,19 @@ cleanup:
   char cmd[512];
   snprintf(cmd, sizeof(cmd), "pactl set-sink-volume @DEFAULT_SINK@ %d%%",
            volume);
-  char *out = sk_run_terminal_command_blocking(cmd);
+  char *out = sk_terminal_run_blocking(cmd);
   bool ok = out && !out[0];
   if (out)
     free(out);
   if (!ok) {
     snprintf(cmd, sizeof(cmd), "wpctl set-volume @DEFAULT_AUDIO_SINK@ %d%%",
              volume);
-    out = sk_run_terminal_command_blocking(cmd);
+    out = sk_terminal_run_blocking(cmd);
     if (out)
       free(out);
   }
   if (volume > 0) {
-    out = sk_run_terminal_command_blocking(
+    out = sk_terminal_run_blocking(
         "pactl set-sink-mute @DEFAULT_SINK@ 0");
     if (out)
       free(out);
@@ -369,23 +369,23 @@ static void set_volume_to_100() { set_volume(100); }
 static void set_volume_to_0() { set_volume(0); }
 
 SKALD_FEATURE_INIT {
-  sk_add_to_cc(.type = "Volume Control",
+  sk_cc_entry_add(.type = "Volume Control",
                .display_name = "Increment Volume By 10",
                .on_action = increment_volume, .icon = "/volume.png");
-  sk_add_to_cc(.type = "Volume Control",
+  sk_cc_entry_add(.type = "Volume Control",
                .display_name = "Decrement Volume By 10",
                .on_action = decrement_volume, .icon = "/volume.png");
-  sk_add_to_cc(.type = "Volume Control", .display_name = "Set Volume To 0%",
+  sk_cc_entry_add(.type = "Volume Control", .display_name = "Set Volume To 0%",
                .on_action = set_volume_to_0, .icon = "/volume.png");
-  sk_add_to_cc(.type = "Volume Control", .display_name = "Set Volume To 25%",
+  sk_cc_entry_add(.type = "Volume Control", .display_name = "Set Volume To 25%",
                .on_action = set_volume_to_25, .icon = "/volume.png");
-  sk_add_to_cc(.type = "Volume Control", .display_name = "Set Volume To 50%",
+  sk_cc_entry_add(.type = "Volume Control", .display_name = "Set Volume To 50%",
                .on_action = set_volume_to_50, .icon = "/volume.png");
-  sk_add_to_cc(.type = "Volume Control", .display_name = "Set Volume To 75%",
+  sk_cc_entry_add(.type = "Volume Control", .display_name = "Set Volume To 75%",
                .on_action = set_volume_to_75, .icon = "/volume.png");
-  sk_add_to_cc(.type = "Volume Control", .display_name = "Set Volume To 100%",
+  sk_cc_entry_add(.type = "Volume Control", .display_name = "Set Volume To 100%",
                .on_action = set_volume_to_100, .icon = "/volume.png");
-  sk_add_to_cc(.type = "Volume Control", .display_name = "Toggle Play/Pause",
+  sk_cc_entry_add(.type = "Volume Control", .display_name = "Toggle Play/Pause",
                .on_action = toggle_play_pause, .icon = "/volume.png");
   sk_cap_register("toggle.playpause", toggle_play_pause);
 }

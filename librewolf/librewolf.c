@@ -26,7 +26,7 @@ static int sqlite_init(void) {
   g_sqlite_lib = sk_library_get("sqlite");
   if (!g_sqlite_lib) {
     char buf[1024] = {0};
-    char *dir = sk_resolve_feature_path("librewolf");
+    char *dir = sk_path_feature("librewolf");
     if (dir) {
 #if defined(_WIN32)
       snprintf(buf, sizeof(buf), "%s/sqlite3.dll", dir);
@@ -117,13 +117,13 @@ static void browser_scan(void) {
 static void open_browser(void) {
   char cmd[256];
   snprintf(cmd, sizeof(cmd), "%s", exec_name);
-  sk_launch_detached(cmd);
+  sk_process_launch_detached(cmd);
 }
 
 static void open_private(void) {
   char cmd[256];
   snprintf(cmd, sizeof(cmd), "%s --private-window", exec_name);
-  sk_launch_detached(cmd);
+  sk_process_launch_detached(cmd);
 }
 
 static void show_bookmarks(void) {
@@ -170,13 +170,13 @@ static void show_bookmarks(void) {
 SKALD_FEATURE_INIT {
   sqlite_init();
   browser_scan();
-  sk_add_to_cc(.display_name = "Open LibreWolf Window",
+  sk_cc_entry_add(.display_name = "Open LibreWolf Window",
                .on_enter = (bool (*)(void))open_browser, .type = "Browser",
                .icon = "/librewolf.png");
-  sk_add_to_cc(.display_name = "Open LibreWolf Private Window",
+  sk_cc_entry_add(.display_name = "Open LibreWolf Private Window",
                .on_enter = (bool (*)(void))open_private, .type = "Browser",
                .icon = "/librewolf.png");
-  sk_add_to_cc(.display_name = "Show LibreWolf Bookmarks",
+  sk_cc_entry_add(.display_name = "Show LibreWolf Bookmarks",
                .on_enter = (bool (*)(void))show_bookmarks, .type = "Browser",
                .icon = "/librewolf.png");
 }

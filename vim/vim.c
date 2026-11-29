@@ -48,7 +48,7 @@ static int visual_mark = -1;
 static void vim_reset_buffer(void) { key_buffer_count = 0; }
 
 static void vim_sel_clear(void) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (!ps || !ps->eb)
     return;
   ps->eb->sel_start = -1;
@@ -56,7 +56,7 @@ static void vim_sel_clear(void) {
 }
 
 static void vim_sel_sync(void) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (!ps || !ps->eb || visual_mark < 0)
     return;
   int a = visual_mark, b = (int)ps->eb->cursor;
@@ -73,11 +73,11 @@ static void vim_sel_sync(void) {
 
 static void vim_set_visual_mode(void) {
   vim_mode = VIM_MODE_VISUAL;
-  sk_get_metrics()->edit_cursor_width = (FontSize / 2) + 2;
+  sk_metrics()->edit_cursor_width = (FontSize / 2) + 2;
 }
 
 static void vim_visual_enter(void) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   visual_mark = ps && ps->eb ? (int)ps->eb->cursor : 0;
   vim_set_visual_mode();
   if (ps && ps->eb) {
@@ -97,7 +97,7 @@ static void vim_visual_exit(void) {
 }
 
 static void vim_visual_select_all(void) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (!ps || !ps->eb)
     return;
   visual_mark = 0;
@@ -135,7 +135,7 @@ static void vim_visual_line_end(void) {
 }
 
 static bool vim_visual_sel_range(int *out_a, int *out_b) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (!ps || !ps->eb)
     return false;
   int lo = ps->eb->sel_start, hi = ps->eb->sel_end;
@@ -147,7 +147,7 @@ static bool vim_visual_sel_range(int *out_a, int *out_b) {
 }
 
 static void vim_visual_delete(void) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   int a, b;
   if (!ps || !ps->eb)
     return;
@@ -166,7 +166,7 @@ static void vim_visual_delete(void) {
 }
 
 static void vim_visual_yank(void) {
-  const PromptState *ps = sk_get_active_prompt();
+  const PromptState *ps = sk_prompt_current();
   int a, b;
   char buf[512];
   if (!ps || !ps->eb)
@@ -180,7 +180,7 @@ static void vim_visual_yank(void) {
     n = sizeof(buf) - 1;
   memcpy(buf, ps->eb->filter + a, n);
   buf[n] = '\0';
-  sk_copy_to_clipboard(buf);
+  sk_clipboard_copy(buf);
   vim_visual_exit();
 }
 
@@ -192,13 +192,13 @@ static void vim_visual_change(void) {
 }
 
 static void vim_refresh_prompt(void) {
-  PromptState *aps = sk_get_active_prompt();
+  PromptState *aps = sk_prompt_current();
   if (aps && aps->callbacks && aps->callbacks->refresh)
     aps->callbacks->refresh(aps);
 }
 
 static void vim_insert_char_silent(char ch) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (!ps || !ps->eb)
     return;
   size_t len = strlen(ps->eb->filter);
@@ -241,7 +241,7 @@ static void vim_start_pending(char ch) {
 }
 
 static void vim_delete_last(int n) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (!ps || !ps->eb)
     return;
   int len = (int)strlen(ps->eb->filter);
@@ -436,7 +436,7 @@ static bool vim_key_interceptor(const PopupKeyEvent *key) {
         vim_reset_buffer();
         if (m->cb)
           m->cb();
-        PromptState *aps = sk_get_active_prompt();
+        PromptState *aps = sk_prompt_current();
         if (aps && aps->callbacks && aps->callbacks->refresh)
           aps->callbacks->refresh(aps);
         return true;
@@ -457,7 +457,7 @@ static bool vim_key_interceptor(const PopupKeyEvent *key) {
   }
   if (vim_mode == VIM_MODE_NORMAL) {
     if (key->vk == 'I' || key->vk == 'i') {
-      PromptState *ps = sk_get_active_prompt();
+      PromptState *ps = sk_prompt_current();
       if (ps && ps->eb && key->shift)
         ps->eb->cursor = 0;
       vim_set_insert_mode();
@@ -486,7 +486,7 @@ static bool vim_key_interceptor(const PopupKeyEvent *key) {
 }
 
 static void vim_move(int amount, bool up) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (!ps || !ps->lb)
     return;
   SkFocusKind kind = sk_focus_kind();
@@ -527,17 +527,17 @@ static void vim_move_up5(void) { vim_move(5, true); }
 
 static void vim_set_insert_mode(void) {
   vim_mode = VIM_MODE_INSERT;
-  sk_get_metrics()->edit_cursor_width = 0;
+  sk_metrics()->edit_cursor_width = 0;
 }
 
 static void vim_set_normal_mode(void) {
   vim_mode = VIM_MODE_NORMAL;
-  sk_get_metrics()->edit_cursor_width = (FontSize / 2) + 2;
+  sk_metrics()->edit_cursor_width = (FontSize / 2) + 2;
 }
 
 static void vim_enter_normal_mode(void) { vim_set_normal_mode(); }
 
-static void vim_close_window(void) { sk_close_window(); }
+static void vim_close_window(void) { sk_prompt_close(); }
 
 static void vim_on_prompt_open(void) {
   vim_set_insert_mode();
@@ -547,33 +547,33 @@ static void vim_on_prompt_open(void) {
   vim_sel_clear();
 }
 static void vim_go_to_bottom(void) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (!ps || !ps->lb)
     return;
   ps->lb->selected_index = ps->lb->item_count - 1;
 }
 static void vim_go_to_top(void) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (!ps || !ps->lb)
     return;
   ps->lb->selected_index = 0;
 }
 static void vim_ctrlenter(void) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (!ps || !ps->lb)
     return;
   if (ps->callbacks->ctrl_enter)
     ps->callbacks->ctrl_enter(ps);
 }
 static void vim_edit_text(void) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (!ps || !ps->lb)
     return;
   if (ps->callbacks->edit)
     ps->callbacks->edit(ps);
 }
 static void vim_move_left(void) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (!ps || !ps->eb)
     return;
   if (ps->eb->cursor > 0) {
@@ -582,13 +582,13 @@ static void vim_move_left(void) {
 }
 
 static void vim_move_right(void) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (ps->eb->cursor < strlen(ps->eb->filter)) {
     ps->eb->cursor++;
   }
 }
 static void vim_delete_line(void) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (!ps || !ps->eb)
     return;
   ps->eb->filter[0] = '\0';
@@ -601,7 +601,7 @@ static int vim_is_word_char(char c) {
 }
 
 static void vim_word_forward(void) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (!ps || !ps->eb)
     return;
   const char *s = ps->eb->filter;
@@ -618,7 +618,7 @@ static void vim_word_forward(void) {
 }
 
 static void vim_word_backward(void) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (!ps || !ps->eb)
     return;
   const char *s = ps->eb->filter;
@@ -637,7 +637,7 @@ static void vim_word_backward(void) {
 }
 
 static void vim_line_start(void) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (!ps || !ps->eb)
     return;
   ps->eb->cursor = 0;
@@ -645,7 +645,7 @@ static void vim_line_start(void) {
 }
 
 static void vim_line_end(void) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (!ps || !ps->eb)
     return;
   ps->eb->cursor = (int)strlen(ps->eb->filter);
@@ -653,7 +653,7 @@ static void vim_line_end(void) {
 }
 
 static void vim_delete_to_end(void) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (!ps || !ps->eb)
     return;
   size_t len = strlen(ps->eb->filter);
@@ -664,7 +664,7 @@ static void vim_delete_to_end(void) {
 }
 
 static void vim_delete_char(void) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (!ps || !ps->eb)
     return;
   size_t len = strlen(ps->eb->filter);
@@ -676,7 +676,7 @@ static void vim_delete_char(void) {
 }
 
 static void vim_append(void) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (ps && ps->eb) {
     size_t len = strlen(ps->eb->filter);
     if (ps->eb->cursor < len)
@@ -688,7 +688,7 @@ static void vim_append(void) {
 }
 
 static void vim_append_end(void) {
-  PromptState *ps = sk_get_active_prompt();
+  PromptState *ps = sk_prompt_current();
   if (ps && ps->eb)
     ps->eb->cursor = (int)strlen(ps->eb->filter);
   vim_set_insert_mode();
@@ -750,6 +750,6 @@ SKALD_FEATURE_INIT {
   vim_motion("c", "", VIM_MODE_VISUAL, vim_visual_change);
   vim_motion("s", "", VIM_MODE_VISUAL, vim_visual_change);
   vim_motion("s", "", VIM_MODE_NORMAL, vim_substitute_char);
-  sk_register_key_interceptor(vim_key_interceptor);
-  sk_register_event(EVENT_PROMPT_OPEN, vim_on_prompt_open);
+  sk_key_register_interceptor(vim_key_interceptor);
+  sk_event_register(EVENT_PROMPT_OPEN, vim_on_prompt_open);
 }

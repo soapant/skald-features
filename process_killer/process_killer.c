@@ -22,14 +22,14 @@ static pk_proc pk[PK_MAX];
 static int pk_count = 0;
 
 static int pk_sort_mode(void) {
-  int mode = sk_config_get_setting_int("ProcessKiller.DefaultSort", 0);
+  int mode = sk_config_setting_get_int("ProcessKiller.DefaultSort");
   if (mode < 0 || mode >= PK_SORT_MODES)
     mode = 0;
   return mode;
 }
 
 static int pk_refresh_ms(void) {
-  int ms = sk_config_get_setting_int("ProcessKiller.RefreshMs", 1000);
+  int ms = sk_config_setting_get_int("ProcessKiller.RefreshMs");
   return ms < 100 ? 100 : ms;
 }
 static SkTimer pk_last_collect;
@@ -128,7 +128,7 @@ static void pk_parse_line(char *line) {
 
 static void pk_collect_running_processes(void) {
   pk_count = 0;
-  char *out = sk_run_terminal_command("ps -eo comm=,rss=,%cpu= --no-headers");
+  char *out = sk_terminal_run("ps -eo comm=,rss=,%cpu= --no-headers");
   if (!out)
     return;
   char *p = out;
@@ -314,7 +314,7 @@ static void pk_split_row(const char *row, char *name, size_t name_len,
 
 static void pk_build_rows(void) {
   for (int i = 0; i < pk_count; i++) {
-    char *mem = sk_format_bytes((unsigned long long)pk[i].rss_kb * 1024ULL);
+    char *mem = sk_string_format_bytes((unsigned long long)pk[i].rss_kb * 1024ULL);
     snprintf(pk_rows[i], PK_ROW_LEN, "%.48s | %.20s | %.1f", pk[i].name,
              mem ? mem : "?", pk[i].cpu);
     free(mem);
@@ -330,7 +330,7 @@ static void pk_collect_and_sort(void) {
 
 static void pk_cycle_sort(void) {
   int mode = (pk_sort_mode() + 1) % PK_SORT_MODES;
-  sk_config_set_setting_int("ProcessKiller.DefaultSort", mode);
+  sk_config_setting_set_int("ProcessKiller.DefaultSort", mode);
   pk_collect_and_sort();
 }
 
@@ -344,7 +344,7 @@ static bool pk_enter_callback(PromptState *state) {
                cpu, sizeof(cpu));
   if (name[0] == '\0')
     return false;
-  sk_terminate_process_by_name(name);
+  sk_process_terminate_by_name(name);
   return true;
 }
 
@@ -352,7 +352,7 @@ static void pk_refresh_callback(PromptState *state) {
   pk_last_collect = sk_timer_start();
   pk_collect_started = true;
  pk_collect_and_sort();
-  sk_populate_listbox(.lb = state->lb, .filter = state->eb->filter,
+  sk_listbox_populate(.lb = state->lb, .filter = state->eb->filter,
                       .items = pk_items, .count = pk_count);
 }
 
@@ -364,12 +364,12 @@ static void pk_refresh_callback(PromptState *state) {
 static void pk_render_callback(PromptState *state) {
   if (!state)
     return;
-  double since = pk_collect_started ? sk_timer_end(pk_last_collect) : 1e9;
+  double since = pk_collect_started ? sk_timer_elapsed(pk_last_collect) : 1e9;
   if (since >= pk_refresh_ms()) {
     pk_last_collect = sk_timer_start();
     pk_collect_started = true;
     int keep = state->lb->selected_index;
-    sk_populate_listbox(.lb = state->lb, .filter = state->eb->filter,
+    sk_listbox_populate(.lb = state->lb, .filter = state->eb->filter,
                         .items = pk_items, .count = pk_count);
     if (keep >= 0 && keep < state->lb->item_count) {
       state->lb->selected_index = keep;
@@ -378,7 +378,7 @@ static void pk_render_callback(PromptState *state) {
 
   if (sk_hotkey_down(sk_hotkey_from_string("Ctrl+L"))) {
     pk_cycle_sort();
-    sk_populate_listbox(.lb = state->lb, .filter = NULL, .items = pk_items,
+    sk_listbox_populate(.lb = state->lb, .filter = NULL, .items = pk_items,
                         .count = pk_count);
   }
 
@@ -394,7 +394,7 @@ static void pk_render_callback(PromptState *state) {
   sk_draw_text(.text = sort_label, .x = 880, .y = 8, .font_size = 13,
                .align = "RIGHT", .color = RGB(160, 160, 190));
 
-  sk_place_editbox();
+  sk_editbox_place();
   if (!sk_listbox_begin(.lb = state->lb, .item_height = FontSize + 20))
     return;
 
@@ -439,7 +439,7 @@ static void pk_render_callback(PromptState *state) {
 
 static void trigger_process_killer(void) {
   pk_collect_and_sort();
-  sk_window(.title = "ProcessKiller", .refresh = pk_refresh_callback,
+  sk_prompt(.title = "ProcessKiller", .refresh = pk_refresh_callback,
             .enter = pk_enter_callback, .render = pk_render_callback);
 }
 
@@ -454,11 +454,11 @@ static void pk_sort_select(const char *option, int index) {
   (void)option;
   if (index < 0 || index >= PK_SORT_MODES)
     return;
-  sk_config_set_setting_int("ProcessKiller.DefaultSort", index);
+  sk_config_setting_set_int("ProcessKiller.DefaultSort", index);
 }
 
 SKALD_FEATURE_INIT {
-  sk_add_feature(.display_name = "Process Killer",
+  sk_feature_add(.display_name = "Process Killer",
                  .on_action = trigger_process_killer, .icon = "/skull.png");
 
   SkSettingsEntry *entry =
@@ -466,7 +466,7 @@ SKALD_FEATURE_INIT {
                             .desc = "Process list refresh and sorting.");
   SkSettingsEditboxField field = {.name = "refresh_ms",
                                   .label = "ms:",
-                                  .config_key = "ProcessKiller.RefreshMs",
+                                  .key = "ProcessKiller.RefreshMs",
                                   .default_value = "1000",
                                   .type = SK_SETTINGS_EDITBOX_INT,
                                   .min_value = 10.0f};

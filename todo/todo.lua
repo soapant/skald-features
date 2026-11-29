@@ -136,7 +136,7 @@ local function refresh(state)
     end
     local eb = state.eb
     local items = load_items()
-    sk.populate_listbox({
+    sk.listbox_populate({
         lb = state.lb,
         filter = eb and eb.filter or "",
         items = items,
@@ -145,7 +145,7 @@ local function refresh(state)
 end
 
 local function enter(state)
-    if sk.is_selected(state.lb) then
+    if sk.listbox_has_selection(state.lb) then
         remove_todo(state.lb and state.lb.selected_text)
     else
         add_todo(state.eb and state.eb.filter or "")
@@ -154,18 +154,18 @@ local function enter(state)
 end
 
 local function ctrl_enter(state)
-    if sk.is_selected(state.lb) then
+    if sk.listbox_has_selection(state.lb) then
         remove_todo(state.lb and state.lb.selected_text)
     else
         add_todo(state.eb and state.eb.filter or "")
-        sk.set_edit_text("")
+        sk.editbox_main_set_text("")
     end
     refresh(state)
     return false
 end
 
 local function render(state)
-    sk.place_editbox({})
+    sk.editbox_place({})
     if not sk.listbox_begin({ lb = state.lb, item_height = FontSize * 3 }) then
         return
     end
@@ -203,7 +203,7 @@ end
 
 local function edit(state)
     local selected = state.lb and state.lb.selected_text or ""
-    local edited = sk.edit_text_popup({ initial_text = selected, lb = state.lb })
+    local edited = sk.editbox_popup({ initial_text = selected, lb = state.lb })
     if not edited or edited == "" then
         return
     end
@@ -218,10 +218,10 @@ local function edit(state)
     refresh(state)
 end
 
-sk.add_feature({
+sk.feature_add({
     display_name = "Todo",
     on_action = function()
-        return sk.window({
+        return sk.prompt({
             title = "Todo",
             refresh = refresh,
             enter = enter,

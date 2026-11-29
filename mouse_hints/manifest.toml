@@ -1,0 +1,7 @@
+name = "mouse_hints"
+
+[provides]
+
+[depends]
+
+"control_center"

@@ -60,9 +60,9 @@ static void anki_apply_open_settings(void) {
   if (g_open_settings_applied)
     return;
   g_open_settings_applied = true;
-  if (sk_config_get_setting_bool("anki.open_fullscreened"))
+  if (sk_config_setting_get_bool("anki.open_fullscreened"))
     anki_toggle_big_mode();
-  if (sk_config_get_setting_bool("anki.open_hidden"))
+  if (sk_config_setting_get_bool("anki.open_hidden"))
     g_focus_mode = true;
 }
 
@@ -108,7 +108,7 @@ static bool sqlite_init(void) {
   if (g_sqlite_lib)
     return q_open && q_prepare && q_step && q_finalize && q_exec;
   char buf[1024] = {0};
-  char *dir = sk_resolve_feature_path("anki");
+  char *dir = sk_path_feature("anki");
   if (!dir)
     return false;
 #if defined(_WIN32)
@@ -151,7 +151,7 @@ static bool sqlite_init(void) {
 }
 
 static bool anki_db_path(char *out, size_t n) {
-  const char *home = sk_resolve_user_path();
+  const char *home = sk_path_user();
   if (!home || !home[0])
     return false;
 #if defined(_WIN32)
@@ -1140,11 +1140,11 @@ static AnkiDeck *find_deck(const char *name) {
 }
 
 static void drain_grade_keys(void) {
-  sk_is_key_pressed(SK_KEY_SPACE);
-  sk_is_key_pressed(SK_KEY_1);
-  sk_is_key_pressed(SK_KEY_2);
-  sk_is_key_pressed(SK_KEY_3);
-  sk_is_key_pressed(SK_KEY_4);
+  sk_key_pressed(SK_KEY_SPACE);
+  sk_key_pressed(SK_KEY_1);
+  sk_key_pressed(SK_KEY_2);
+  sk_key_pressed(SK_KEY_3);
+  sk_key_pressed(SK_KEY_4);
 }
 
 static void reveal_card(void) {
@@ -1181,20 +1181,20 @@ static void handle_grade_keys(void) {
   if (g_view != ANKI_VIEW_CARD || g_card_pos >= g_card_count)
     return;
   if (g_side == ANKI_SIDE_QUESTION) {
-    if (sk_is_key_pressed(SK_KEY_SPACE) || sk_button_clicked("show"))
+    if (sk_key_pressed(SK_KEY_SPACE) || sk_button_clicked("show"))
       reveal_card();
     return;
   }
   int grade = 0;
-  if (sk_is_key_pressed(SK_KEY_1) || sk_button_clicked("again"))
+  if (sk_key_pressed(SK_KEY_1) || sk_button_clicked("again"))
     grade = 1;
-  else if (sk_is_key_pressed(SK_KEY_2) || sk_button_clicked("good"))
+  else if (sk_key_pressed(SK_KEY_2) || sk_button_clicked("good"))
     grade = 2;
-  else if (sk_is_key_pressed(SK_KEY_3) || sk_button_clicked("hard"))
+  else if (sk_key_pressed(SK_KEY_3) || sk_button_clicked("hard"))
     grade = 3;
-  else if (sk_is_key_pressed(SK_KEY_4) || sk_button_clicked("easy"))
+  else if (sk_key_pressed(SK_KEY_4) || sk_button_clicked("easy"))
     grade = 4;
-  else if (sk_is_key_pressed(SK_KEY_SPACE))
+  else if (sk_key_pressed(SK_KEY_SPACE))
     grade = 3;
   if (grade == 0)
     return;
@@ -1203,7 +1203,7 @@ static void handle_grade_keys(void) {
   if (grade == 1)
     g_today_again++;
   stats_save();
-  double elapsed = sk_timer_end(g_answer_timer);
+  double elapsed = sk_timer_elapsed(g_answer_timer);
   grade_card(grade, elapsed);
   g_card_pos++;
   next_card();
@@ -1287,11 +1287,11 @@ static void anki_refresh(PromptState *state) {
     return;
   if (g_view != ANKI_VIEW_DECKS) {
     if (state->lb->item_count > 0)
-      sk_populate_listbox(.lb = state->lb, .filter = NULL, .items = NULL,
+      sk_listbox_populate(.lb = state->lb, .filter = NULL, .items = NULL,
                           .count = 0);
     return;
   }
-  sk_populate_listbox(.lb = state->lb, .filter = state->eb->filter,
+  sk_listbox_populate(.lb = state->lb, .filter = state->eb->filter,
                       .items = g_deck_items, .count = g_deck_count);
 }
 
@@ -1324,7 +1324,7 @@ static void stats_load(void) {
     sscanf(lines.items[3], "%d", &g_today_again);
     g_today_ms = ms;
   }
-  sk_free_string_list(&lines);
+  sk_string_list_free(&lines);
   stats_check_day();
 }
 
@@ -1390,13 +1390,13 @@ static void anki_info_render(PromptState *state) {
   int value_x = x + 320 + (g_big_mode ? 220 : 0);
   int panel_w = 480 + (g_big_mode ? 260 : 0);
   if (g_big_mode) {
-    int label_w = sk_get_text_width("Today:", title_fs);
+    int label_w = sk_text_width("Today:", title_fs);
     int value_w = 0;
     for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
-      int w = sk_get_text_width(rows[i].label, fs);
+      int w = sk_text_width(rows[i].label, fs);
       if (w > label_w)
         label_w = w;
-      w = sk_get_text_width(rows[i].value, fs);
+      w = sk_text_width(rows[i].value, fs);
       if (w > value_w)
         value_w = w;
     }
@@ -1438,18 +1438,18 @@ static void anki_go_to_decks(PromptState *state) {
 
 static void anki_toggle_big_mode(void) {
   if (!g_big_mode) {
-    SkRect bounds = sk_get_window_bounds();
+    SkRect bounds = sk_prompt_bounds();
     if (bounds.w > 0 && bounds.h > 0)
       g_normal_bounds = bounds;
-    SkRect m = sk_get_monitor_geometry();
+    SkRect m = sk_monitor_geometry();
     if (m.w > 0 && m.h > 0) {
       SkRect full = {.x = m.x, .y = m.y, .w = m.w, .h = m.h};
-      ski_resize_window_animated(&full, 120);
+      ski_prompt_resize_animated(&full, 120);
     }
     g_big_mode = true;
   } else {
     if (g_normal_bounds.w > 0 && g_normal_bounds.h > 0)
-      ski_resize_window_animated(&g_normal_bounds, 120);
+      ski_prompt_resize_animated(&g_normal_bounds, 120);
     g_big_mode = false;
   }
   sk_request_refresh();
@@ -1465,8 +1465,8 @@ static void anki_render(PromptState *state) {
   int btn_font = FontSize + (g_big_mode ? 8 : 0);
   handle_grade_keys();
 
-  if (sk_is_key_pressed(SK_KEY_F)) {
-    if (sk_shift_pressed()) {
+  if (sk_key_pressed(SK_KEY_F)) {
+    if (sk_key_shift_down()) {
       anki_toggle_big_mode();
       return;
     }
@@ -1474,33 +1474,33 @@ static void anki_render(PromptState *state) {
       g_focus_mode = !g_focus_mode;
   }
   if (g_view == ANKI_VIEW_INFO) {
-    sk_place_button(.name = "decks", .text = "Decks", .x = top_btn_x,
+    sk_button_place(.name = "decks", .text = "Decks", .x = top_btn_x,
                     .y = top_btn_y, .w = top_btn_w, .h = top_btn_h,
                     .font_size = btn_font);
     anki_info_render(state);
-    if (sk_button_clicked("decks") || sk_is_key_pressed(SK_KEY_D)) {
+    if (sk_button_clicked("decks") || sk_key_pressed(SK_KEY_D)) {
       anki_go_to_decks(state);
       return;
     }
     return;
   }
   if (g_view == ANKI_VIEW_CARD) {
-    if (sk_is_key_pressed(SK_KEY_I)) {
+    if (sk_key_pressed(SK_KEY_I)) {
       g_view = ANKI_VIEW_INFO;
       g_focus_mode = false;
       sk_focus_clear();
       sk_request_refresh();
       return;
     }
-    if (sk_is_key_pressed(SK_KEY_D)) {
+    if (sk_key_pressed(SK_KEY_D)) {
       anki_go_to_decks(state);
       return;
     }
     if (!g_focus_mode) {
-      sk_place_button(.name = "decks", .text = "Decks", .x = top_btn_x,
+      sk_button_place(.name = "decks", .text = "Decks", .x = top_btn_x,
                       .y = top_btn_y, .w = top_btn_w, .h = top_btn_h,
                       .font_size = btn_font);
-      sk_place_button(.name = "info", .text = "Info",
+      sk_button_place(.name = "info", .text = "Info",
                       .x = top_btn_x + top_btn_w + 8, .y = top_btn_y,
                       .w = top_btn_w, .h = top_btn_h, .font_size = btn_font);
     }
@@ -1519,7 +1519,7 @@ static void anki_render(PromptState *state) {
     }
   }
   if (g_view == ANKI_VIEW_DECKS) {
-    sk_place_editbox(.placeholder = "Decks");
+    sk_editbox_place(.placeholder = "Decks");
     if (!sk_listbox_begin(.lb = state->lb,
                           .item_height = FontSize * (g_big_mode ? 3 : 2)))
       return;
@@ -1590,7 +1590,7 @@ static void anki_render(PromptState *state) {
       const char *names[4] = {"again", "hard", "good", "easy"};
       char *labels[4] = {"Again", "Hard", "Good", "Easy"};
       for (int i = 0; i < 4; i++)
-        sk_place_button(.name = names[i], .text = labels[i],
+        sk_button_place(.name = names[i], .text = labels[i],
                         .x = bx + i * (bw + gap), .h = bh, .y = by, .w = bw,
                         .font_size = btn_font);
 
@@ -1607,7 +1607,7 @@ static void anki_render(PromptState *state) {
       int iv_font = FontSize + (g_big_mode ? 6 : 0);
       int iv_y = by - (g_big_mode ? 44 : 34);
       for (int i = 0; i < 4; i++) {
-        int tw = sk_get_text_width(ivs[i], iv_font);
+        int tw = sk_text_width(ivs[i], iv_font);
         sk_draw_text(.text = ivs[i],
                      .x = bx + i * (bw + gap) + (bw - tw) / 2, .y = iv_y,
                      .font_size = iv_font, .align = "LEFT",
@@ -1632,7 +1632,7 @@ static void anki_render(PromptState *state) {
                             .color = ANKI_SUB_COLOR, .align = "CENTER");
       int show_w = g_big_mode ? 300 : 150;
       int show_h = g_big_mode ? 80 : 50;
-      sk_place_button(.name = "show", .text = "Show Answer",
+      sk_button_place(.name = "show", .text = "Show Answer",
                       .x = (state->width - show_w) / 2, .h = show_h,
                       .w = show_w,
                       .y = state->height - (g_big_mode ? show_h + 40 : 76),
@@ -1650,7 +1650,7 @@ static bool anki_enter(PromptState *state) {
   }
   if (g_view == ANKI_VIEW_INFO)
     return false;
-  if (!sk_is_selected(state->lb) || !state->lb->selected_text)
+  if (!sk_listbox_has_selection(state->lb) || !state->lb->selected_text)
     return false;
   const char *sel = state->lb->selected_text;
   load_cards(sel);
@@ -1666,9 +1666,9 @@ static bool anki_enter(PromptState *state) {
   }
   g_side = ANKI_SIDE_QUESTION;
   build_text(&g_cards[0], false, g_qtext, sizeof(g_qtext));
-  sk_set_edit_text("");
+  sk_editbox_main_set_text("");
   if (state->lb->item_count)
-    sk_populate_listbox(.lb = state->lb, .filter = NULL, .items = NULL,
+    sk_listbox_populate(.lb = state->lb, .filter = NULL, .items = NULL,
                         .count = 0);
   drain_grade_keys();
   return false;
@@ -1676,7 +1676,7 @@ static bool anki_enter(PromptState *state) {
 
 static void anki_on_close(void) {
   stats_check_day();
-  double ms = sk_timer_end(g_session_timer);
+  double ms = sk_timer_elapsed(g_session_timer);
   if (ms > 0)
     g_today_ms += ms;
   stats_save();
@@ -1701,7 +1701,7 @@ static void open_anki(void) {
 
   stats_check_day();
   g_session_timer = sk_timer_start();
-  sk_window(.title = "Anki", .refresh = anki_refresh, .render = anki_render,
+  sk_prompt(.title = "Anki", .refresh = anki_refresh, .render = anki_render,
             .enter = anki_enter, .on_close = anki_on_close);
 }
 
@@ -1729,7 +1729,7 @@ SKALD_FEATURE_INIT {
       .sub = "Makes anki always open in hidden mode with no buttons shown");
 
   stats_load();
-  sk_register_hotkey(.hotkey = "Alt+N", .cb = open_anki);
-  sk_add_feature(.display_name = "Anki", .on_action = open_anki,
+  sk_hotkey_register(.hotkey = "Alt+N", .cb = open_anki);
+  sk_feature_add(.display_name = "Anki", .on_action = open_anki,
                  .icon = "/anki.png");
 }

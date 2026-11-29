@@ -1,16 +1,25 @@
 local sk = require("skapi")
 
 local NAME = "keystroke_visualizer"
+local MAX_KEYS = 6
 
-local display = ""
-local last = ""
-local count = 0
+local keys = {}
 local held = {}
+local display = ""
 local shown = ""
+
+local function format_keys()
+  local parts = {}
+  for i = 1, #keys do
+    local entry = keys[i]
+    parts[i] = entry.count > 1 and (entry.label .. " " .. entry.count .. "x") or entry.label
+  end
+  return table.concat(parts, " ")
+end
 
 local function poll()
   while true do
-    local ok, ev = sk.poll_key()
+    local ok, ev = sk.key_poll()
     if not ok then
       break
     end
@@ -18,13 +27,18 @@ local function poll()
       if not held[ev.vk] and not ev["repeat"] then
         held[ev.vk] = true
         local label = sk.hotkey_to_string({ vk = ev.vk, mods = ev.mods }) or ""
-        if label == last then
-          count = count + 1
-        else
-          last = label
-          count = 1
+        if label ~= "" then
+          local last = keys[#keys]
+          if last and last.label == label then
+            last.count = last.count + 1
+          else
+            keys[#keys + 1] = { label = label, count = 1 }
+            while #keys > MAX_KEYS do
+              table.remove(keys, 1)
+            end
+          end
+          display = format_keys()
         end
-        display = count > 1 and (label .. " " .. count .. "x") or label
       end
     else
       held[ev.vk] = nil
@@ -38,13 +52,12 @@ end
 
 local function toggle()
   if sk.overlay_active(NAME) then
-    sk.dismiss_overlay(NAME)
+    sk.overlay_dismiss(NAME)
     return
   end
-  display = ""
-  last = ""
-  count = 0
+  keys = {}
   held = {}
+  display = ""
   shown = ""
   sk.overlay({
       name = NAME,
@@ -55,7 +68,7 @@ local function toggle()
   })
 end
 
-sk.add_feature({
+sk.feature_add({
     display_name = "Key Visualizer",
     on_action = toggle,
     type = "Feature",

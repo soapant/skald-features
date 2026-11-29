@@ -24,7 +24,7 @@ static char *text = "";
 static int typing_test_word_count = 30;
 
 static int typing_test_config_word_count(void) {
-  int count = sk_config_get_setting_int("TypingTest.WordCount", 30);
+  int count = sk_config_setting_get_int("TypingTest.WordCount");
   if (count < 1)
     count = 1;
   if (count > 150)
@@ -59,7 +59,7 @@ static char *typing_test_get_random_text(int word_count) {
   int indices[target_count];
   size_t total_len = 1;
   for (int i = 0; i < target_count; i++) {
-    indices[i] = sk_rand_num_between(0, num_words - 1);
+    indices[i] = sk_random_between(0, num_words - 1);
     total_len += strlen(words[indices[i]]);
     if (i < target_count - 1)
       total_len += 1;
@@ -105,7 +105,7 @@ static bool typing_test_enter(PromptState *state) {
 static int typing_test_measure_lines(SkPos *pos, int count, const char *txt,
                                      int y, int max_width, int line_height,
                                      int fs) {
-  sk_measure_text_wrapped(.x = 0, .y = y, .max_width = max_width,
+  sk_text_measure_wrapped(.x = 0, .y = y, .max_width = max_width,
                           .line_height = line_height, .font_size = fs,
                           .text = txt, .out_positions = pos);
   int lines = 0;
@@ -144,8 +144,8 @@ static void typing_test_render(PromptState *state) {
   int avail = limit_y - text_y;
 
   int text_len = text ? (int)strlen(text) : 0;
-  int c = sk_get_char_pressed();
-  int key = sk_get_key_pressed();
+  int c = sk_key_last_char();
+  int key = sk_key_last_pressed();
   if (text && typing_test_position < text_len) {
     int current_text = text[typing_test_position];
 
@@ -244,7 +244,7 @@ static void typing_test_render(PromptState *state) {
     if (session_running) {
       session_running = false;
 
-      double elapsed_ms = sk_timer_end(session_timer);
+      double elapsed_ms = sk_timer_elapsed(session_timer);
       double elapsed = elapsed_ms / 1000.0;
       double minutes = elapsed / 60.0;
       double accuracy = total_typed > 0 ? total_correct / total_typed : 0.0;
@@ -272,7 +272,7 @@ static void typing_test_render(PromptState *state) {
 }
 
 static void trigger_typing_test(void) {
-  sk_window(.enter = typing_test_enter, .render = typing_test_render,
+  sk_prompt(.enter = typing_test_enter, .render = typing_test_render,
             .on_close = typing_test_reset);
 }
 
@@ -287,7 +287,7 @@ SKALD_FEATURE_INIT {
   typing_test_word_count = typing_test_config_word_count();
 
   text = typing_test_get_random_text(typing_test_word_count);
-  sk_add_feature(.display_name = "Typing Test",
+  sk_feature_add(.display_name = "Typing Test",
                  .on_action = trigger_typing_test, .icon = "/keyboard.png");
 
   SkSettingsEntry *entry =
@@ -295,7 +295,7 @@ SKALD_FEATURE_INIT {
                             .desc = "Typing test length and scoring.");
   SkSettingsEditboxField field = {.name = "word_count",
                                   .label = "Words:",
-                                  .config_key = "TypingTest.WordCount",
+                                  .key = "TypingTest.WordCount",
                                   .default_value = "30",
                                   .type = SK_SETTINGS_EDITBOX_INT,
                                   .min_value = 1.0f,

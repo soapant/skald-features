@@ -9,7 +9,7 @@ local function get_zoxide_match(query)
         return nil
     end
 
-    local real_home = sk.resolve_user_path()
+    local real_home = sk.path_user()
     local platform = sk.platform()
     local command
 
@@ -27,7 +27,7 @@ local function get_zoxide_match(query)
         return nil
     end
 
-    local out = sk.run_terminal_command(command)
+    local out = sk.terminal_run(command)
     if not out then
         return nil
     end
@@ -47,7 +47,7 @@ local function zoxide_refresh(state)
     local count = lines.count or #items
     local eb = state.eb
 
-    sk.populate_listbox({
+    sk.listbox_populate({
         lb = state.lb,
         filter = eb and eb.filter or "",
         items = items,
@@ -60,7 +60,7 @@ local function zoxide_edit(state)
         return
     end
     local lb = state.lb
-    local edited = sk.edit_text_popup({
+    local edited = sk.editbox_popup({
         initial_text = lb and lb.selected_text or "",
         lb = state.lb,
     })
@@ -106,14 +106,14 @@ local function zoxide_enter(state)
 
     local path = get_zoxide_match(text)
     if path then
-        sk.launch_terminal_at_path(path, nil)
+        sk.terminal_launch_at(path, nil)
     end
     return true
 end
 
 local function trigger_zoxide()
     local lines = sk.store_get_all() or {}
-    sk.window({
+    sk.prompt({
         title = "Zoxide",
         items = lines.items or {},
         refresh = zoxide_refresh,
@@ -122,7 +122,7 @@ local function trigger_zoxide()
     })
 end
 
-sk.add_feature({
+sk.feature_add({
     display_name = "Zoxide",
     on_action = trigger_zoxide,
     icon = "/folder.png",

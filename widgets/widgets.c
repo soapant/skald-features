@@ -180,8 +180,8 @@ static void draw_usage(const char *label, unsigned long long used,
   if (total == 0) {
     snprintf(buf, sizeof(buf), "%s??", label);
   } else {
-    char *used_str = sk_format_bytes(used);
-    char *total_str = sk_format_bytes(total);
+    char *used_str = sk_string_format_bytes(used);
+    char *total_str = sk_string_format_bytes(total);
     snprintf(buf, sizeof(buf), "%s%s/%s", label, used_str ? used_str : "?",
              total_str ? total_str : "?");
     free(used_str);
@@ -326,7 +326,7 @@ static void net_usage_load(void) {
       }
     }
   }
-  sk_free_string_list(&lines);
+  sk_string_list_free(&lines);
 }
 
 static void net_usage_save(void) {
@@ -338,7 +338,7 @@ static void net_usage_save(void) {
 
 static void net_usage_sample(void) {
   unsigned long long total_rx = sk_net_rx_bytes();
-  double elapsed = sk_timer_end(net_last_sample);
+  double elapsed = sk_timer_elapsed(net_last_sample);
   if (net.have_baseline && total_rx >= net.last_total_rx && elapsed > 0.05) {
     double delta = (double)(total_rx - net.last_total_rx);
     double inst = delta / elapsed;
@@ -360,7 +360,7 @@ static void net_usage_sample(void) {
 static SkTimer net_last_tick;
 
 static void net_usage_tick(void) {
-  if (sk_timer_end(net_last_tick) < s_net_sample_interval_ms)
+  if (sk_timer_elapsed(net_last_tick) < s_net_sample_interval_ms)
     return;
   net_last_tick = sk_timer_start();
   net_usage_load();
@@ -371,7 +371,7 @@ static void net_usage_tick(void) {
   net_usage_reset_day(&net, tm_now.tm_mday, tm_now.tm_mon);
   net_usage_sample();
 
-  if (sk_timer_end(net_last_save) >= (double)NET_SAVE_EVERY_SEC * 1000.0) {
+  if (sk_timer_elapsed(net_last_save) >= (double)NET_SAVE_EVERY_SEC * 1000.0) {
     net_usage_save();
     net_last_save = sk_timer_start();
   }
@@ -388,9 +388,9 @@ static void net_row(int y, const char *label, const char *value,
 }
 
 static void internet_hover_render(void *ud) {
-  char *today = sk_format_bytes(net.today_bytes);
-  char *month = sk_format_bytes(net.month_bytes);
-  char *rate = sk_format_bytes(net.rate_bps * 1024);
+  char *today = sk_string_format_bytes(net.today_bytes);
+  char *month = sk_string_format_bytes(net.month_bytes);
+  char *rate = sk_string_format_bytes(net.rate_bps * 1024);
 
   int y = NET_PAD;
   net_row(y, "rate now:", rate, RGB(160, 220, 255));
@@ -407,7 +407,7 @@ static void internet_hover_render(void *ud) {
 }
 
 static void on_internet_hover(void) {
-  Pos pos = sk_get_widget_pos("internet");
+  Pos pos = sk_widget_pos("internet");
   sk_message(.x = pos.x, .y = pos.y - 70, .w = NET_POPUP_W, .h = NET_POPUP_H,
              .render = internet_hover_render, .hover_key = "internet");
 }
@@ -415,7 +415,7 @@ static void on_internet_hover(void) {
 static void widgets_fps_change(const char *field, const char *value) {
   (void)field;
   (void)value;
-  s_widget_fps = sk_config_get_setting_int("Widgets.FPS", 1);
+  s_widget_fps = sk_config_setting_get_int("Widgets.FPS");
   if (s_widget_fps < 1)
     s_widget_fps = 1;
 }
@@ -423,7 +423,7 @@ static void widgets_fps_change(const char *field, const char *value) {
 static void widgets_font_change(const char *field, const char *value) {
   (void)field;
   (void)value;
-  s_widget_font_size = sk_config_get_setting_int("Widgets.FontSize", 14);
+  s_widget_font_size = sk_config_setting_get_int("Widgets.FontSize");
   if (s_widget_font_size < 6)
     s_widget_font_size = 6;
 }
@@ -432,22 +432,22 @@ static void widgets_net_change(const char *field, const char *value) {
   (void)field;
   (void)value;
   s_net_sample_interval_ms =
-      (double)sk_config_get_setting_int("Widgets.NetSampleMs", 500);
+      (double)sk_config_setting_get_int("Widgets.NetSampleMs");
   if (s_net_sample_interval_ms < 50.0)
     s_net_sample_interval_ms = 50.0;
 }
 
 SKALD_FEATURE_INIT {
-  s_widget_fps = sk_config_get_setting_int("Widgets.FPS", 1);
+  s_widget_fps = sk_config_setting_get_int("Widgets.FPS");
   if (s_widget_fps < 1)
     s_widget_fps = 1;
 
-  s_widget_font_size = sk_config_get_setting_int("Widgets.FontSize", 14);
+  s_widget_font_size = sk_config_setting_get_int("Widgets.FontSize");
   if (s_widget_font_size < 6)
     s_widget_font_size = 6;
 
   s_net_sample_interval_ms =
-      (double)sk_config_get_setting_float_or("Widgets.NetSampleMs", 500.0f);
+      (double)sk_config_setting_get_float("Widgets.NetSampleMs");
   if (s_net_sample_interval_ms < 50.0)
     s_net_sample_interval_ms = 50.0;
 
@@ -477,7 +477,7 @@ SKALD_FEATURE_INIT {
                             .desc = "Desktop widget refresh and appearance.");
   SkSettingsEditboxField fps_field = {.name = "fps",
                                       .label = "FPS:",
-                                      .config_key = "Widgets.FPS",
+                                      .key = "Widgets.FPS",
                                       .default_value = "1",
                                       .type = SK_SETTINGS_EDITBOX_INT,
                                       .min_value = 1.0f};
@@ -487,7 +487,7 @@ SKALD_FEATURE_INIT {
                                 .on_change = widgets_fps_change);
   SkSettingsEditboxField font_field = {.name = "font_size",
                                        .label = "Size:",
-                                       .config_key = "Widgets.FontSize",
+                                       .key = "Widgets.FontSize",
                                        .default_value = "14",
                                        .type = SK_SETTINGS_EDITBOX_INT,
                                        .min_value = 6.0f};
@@ -497,7 +497,7 @@ SKALD_FEATURE_INIT {
                                 .on_change = widgets_font_change);
   SkSettingsEditboxField net_field = {.name = "net_ms",
                                       .label = "ms:",
-                                      .config_key = "Widgets.NetSampleMs",
+                                      .key = "Widgets.NetSampleMs",
                                       .default_value = "500",
                                       .type = SK_SETTINGS_EDITBOX_FLOAT,
                                       .min_value = 50.0f};

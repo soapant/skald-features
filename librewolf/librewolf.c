@@ -171,12 +171,12 @@ SKALD_FEATURE_INIT {
   sqlite_init();
   browser_scan();
   sk_cc_entry_add(.display_name = "Open LibreWolf Window",
-               .on_enter = (bool (*)(void))open_browser, .type = "Browser",
-               .icon = "/librewolf.png");
+                  .on_enter = (bool (*)(void))open_browser, .type = "Browser",
+                  .icon = "/librewolf.png");
   sk_cc_entry_add(.display_name = "Open LibreWolf Private Window",
-               .on_enter = (bool (*)(void))open_private, .type = "Browser",
-               .icon = "/librewolf.png");
+                  .on_enter = (bool (*)(void))open_private, .type = "Browser",
+                  .icon = "/librewolf.png");
   sk_cc_entry_add(.display_name = "Show LibreWolf Bookmarks",
-               .on_enter = (bool (*)(void))show_bookmarks, .type = "Browser",
-               .icon = "/librewolf.png");
+                  .on_enter = (bool (*)(void))show_bookmarks, .type = "Browser",
+                  .icon = "/librewolf.png");
 }

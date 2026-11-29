@@ -726,6 +726,7 @@ SQLITE_API int sqlite3_exec(sqlite3 *,       /* An open database */
 ** I/O operations on the open file.
 */
 typedef struct sqlite3_file sqlite3_file;
+
 struct sqlite3_file {
   const struct sqlite3_io_methods *pMethods; /* Methods for an open file */
 };
@@ -832,6 +833,7 @@ struct sqlite3_file {
 ** database corruption.
 */
 typedef struct sqlite3_io_methods sqlite3_io_methods;
+
 struct sqlite3_io_methods {
   int iVersion;
   int (*xClose)(sqlite3_file *);
@@ -1461,6 +1463,7 @@ typedef const char *sqlite3_filename;
 */
 typedef struct sqlite3_vfs sqlite3_vfs;
 typedef void (*sqlite3_syscall_ptr)(void);
+
 struct sqlite3_vfs {
   int iVersion;       /* Structure version number (currently 3) */
   int szOsFile;       /* Size of subclassed sqlite3_file */
@@ -1761,6 +1764,7 @@ SQLITE_API int sqlite3_db_config(sqlite3 *, int op, ...);
 ** call to xShutdown().
 */
 typedef struct sqlite3_mem_methods sqlite3_mem_methods;
+
 struct sqlite3_mem_methods {
   void *(*xMalloc)(int);          /* Memory allocation function */
   void (*xFree)(void *);          /* Free a prior allocation */
@@ -7410,22 +7414,27 @@ struct sqlite3_module {
 struct sqlite3_index_info {
   /* Inputs */
   int nConstraint; /* Number of entries in aConstraint */
+
   struct sqlite3_index_constraint {
     int iColumn;          /* Column constrained.  -1 for ROWID */
     unsigned char op;     /* Constraint operator */
     unsigned char usable; /* True if this constraint is usable */
     int iTermOffset;      /* Used internally - xBestIndex should ignore */
   } *aConstraint;         /* Table of WHERE clause constraints */
-  int nOrderBy;           /* Number of terms in the ORDER BY clause */
+
+  int nOrderBy; /* Number of terms in the ORDER BY clause */
+
   struct sqlite3_index_orderby {
     int iColumn;        /* Column number */
     unsigned char desc; /* True for DESC.  False for ASC. */
   } *aOrderBy;          /* The ORDER BY clause */
+
   /* Outputs */
   struct sqlite3_index_constraint_usage {
     int argvIndex;      /* if >0, constraint is part of argv to xFilter */
     unsigned char omit; /* Do not code a test for this constraint */
   } *aConstraintUsage;
+
   int idxNum;           /* Number used to identify the index */
   char *idxStr;         /* String, possibly obtained from sqlite3_malloc */
   int needToFreeIdxStr; /* Free idxStr using sqlite3_free() if true */
@@ -8102,6 +8111,7 @@ SQLITE_API void sqlite3_mutex_leave(sqlite3_mutex *);
 ** prior to returning.
 */
 typedef struct sqlite3_mutex_methods sqlite3_mutex_methods;
+
 struct sqlite3_mutex_methods {
   int (*xMutexInit)(void);
   int (*xMutexEnd)(void);
@@ -8871,6 +8881,7 @@ typedef struct sqlite3_pcache sqlite3_pcache;
 ** See [sqlite3_pcache_methods2] for additional information.
 */
 typedef struct sqlite3_pcache_page sqlite3_pcache_page;
+
 struct sqlite3_pcache_page {
   void *pBuf;   /* The content of the page */
   void *pExtra; /* Extra information associated with the page */
@@ -9036,6 +9047,7 @@ struct sqlite3_pcache_page {
 ** do their best.
 */
 typedef struct sqlite3_pcache_methods2 sqlite3_pcache_methods2;
+
 struct sqlite3_pcache_methods2 {
   int iVersion;
   void *pArg;
@@ -9060,6 +9072,7 @@ struct sqlite3_pcache_methods2 {
 ** retained in the header file for backwards compatibility only.
 */
 typedef struct sqlite3_pcache_methods sqlite3_pcache_methods;
+
 struct sqlite3_pcache_methods {
   void *pArg;
   int (*xInit)(void *);
@@ -13195,6 +13208,7 @@ struct Fts5ExtensionApi {
 */
 typedef struct Fts5Tokenizer Fts5Tokenizer;
 typedef struct fts5_tokenizer fts5_tokenizer;
+
 struct fts5_tokenizer {
   int (*xCreate)(void *, const char **azArg, int nArg, Fts5Tokenizer **ppOut);
   void (*xDelete)(Fts5Tokenizer *);
@@ -13229,6 +13243,7 @@ struct fts5_tokenizer {
 ** FTS5 EXTENSION REGISTRATION API
 */
 typedef struct fts5_api fts5_api;
+
 struct fts5_api {
   int iVersion; /* Currently always set to 2 */
 

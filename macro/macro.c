@@ -45,22 +45,22 @@ static void recording_render(void *ud) {
   int max_x = WIDTH - 1;
   int max_y = HEIGHT - 1;
 
-  sk_draw_line(.x1 = 0, .y1 = 0, .x2 = max_x, .y2 = 0, .color = SK_RED);
-  sk_draw_line(.x1 = max_x, .y1 = 0, .x2 = max_x, .y2 = max_y, .color = SK_RED);
-  sk_draw_line(.x1 = max_x, .y1 = max_y, .x2 = 0, .y2 = max_y, .color = SK_RED);
-  sk_draw_line(.x1 = 0, .y1 = max_y, .x2 = 0, .y2 = 0, .color = SK_RED);
+  sk_line_draw(.x1 = 0, .y1 = 0, .x2 = max_x, .y2 = 0, .color = SK_RED);
+  sk_line_draw(.x1 = max_x, .y1 = 0, .x2 = max_x, .y2 = max_y, .color = SK_RED);
+  sk_line_draw(.x1 = max_x, .y1 = max_y, .x2 = 0, .y2 = max_y, .color = SK_RED);
+  sk_line_draw(.x1 = 0, .y1 = max_y, .x2 = 0, .y2 = 0, .color = SK_RED);
 }
 
 static void playback_render(void *ud) {
   int max_x = WIDTH - 1;
   int max_y = HEIGHT - 1;
 
-  sk_draw_line(.x1 = 0, .y1 = 0, .x2 = max_x, .y2 = 0, .color = SK_BLUE);
-  sk_draw_line(.x1 = max_x, .y1 = 0, .x2 = max_x, .y2 = max_y,
+  sk_line_draw(.x1 = 0, .y1 = 0, .x2 = max_x, .y2 = 0, .color = SK_BLUE);
+  sk_line_draw(.x1 = max_x, .y1 = 0, .x2 = max_x, .y2 = max_y,
                .color = SK_BLUE);
-  sk_draw_line(.x1 = max_x, .y1 = max_y, .x2 = 0, .y2 = max_y,
+  sk_line_draw(.x1 = max_x, .y1 = max_y, .x2 = 0, .y2 = max_y,
                .color = SK_BLUE);
-  sk_draw_line(.x1 = 0, .y1 = max_y, .x2 = 0, .y2 = 0, .color = SK_BLUE);
+  sk_line_draw(.x1 = 0, .y1 = max_y, .x2 = 0, .y2 = 0, .color = SK_BLUE);
 }
 
 static SkTimer macro_clock;
@@ -338,8 +338,7 @@ static bool macro_save(const char *name) {
   if (ok) {
     char key[MACRO_KEY_CAP];
     macro_store_key(filename, key, sizeof(key));
-    ok = ski_store_replace_all("macro", key,
-                               (const char *const *)lines.items,
+    ok = ski_store_replace_all("macro", key, (const char *const *)lines.items,
                                (int)lines.count);
     if (ok)
       ok = macro_index_add(filename);
@@ -535,12 +534,12 @@ SKALD_FEATURE_INIT {
                             .default_hotkey = "Ctrl+Alt+P", .cb = PlayMacro);
 
   sk_cc_entry_add(.display_name = "Save Macro", .on_action = SaveMacro,
-               .type = "Macro", .icon = "/save.png");
+                  .type = "Macro", .icon = "/save.png");
   sk_cc_entry_add(.display_name = "Load Macro", .on_action = LoadMacro,
-               .type = "Macro", .icon = "/load.png");
+                  .type = "Macro", .icon = "/load.png");
 
   SkSettingsEntry *macro =
-      sk_add_settings_entry(.name = "Macro", .icon = "/save.png",
+      sk_settings_entry_add_spec(.name = "Macro", .icon = "/save.png",
                             .desc = "Configure Macro Settings");
 
   sk_settings_entry_add_checkbox(macro, .key = MACRO_INFINITE_PLAYBACK_KEY,

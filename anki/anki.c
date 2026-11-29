@@ -37,6 +37,7 @@ typedef struct {
 } AnkiCard;
 
 typedef enum { ANKI_VIEW_DECKS, ANKI_VIEW_CARD, ANKI_VIEW_INFO } AnkiView;
+
 typedef enum { ANKI_SIDE_QUESTION, ANKI_SIDE_ANSWER } AnkiSide;
 
 static AnkiView g_view = ANKI_VIEW_DECKS;
@@ -616,6 +617,7 @@ static bool anki_latex_symbol(const char *cmd, size_t len, const char **out) {
       {"quad", " "},
       {"qquad", "  "},
   };
+
   for (size_t i = 0; i < sizeof(syms) / sizeof(syms[0]); i++) {
     if (strlen(syms[i].cmd) == len && strncmp(cmd, syms[i].cmd, len) == 0) {
       *out = syms[i].val;
@@ -920,16 +922,16 @@ static void build_cloze_segments(const AnkiCard *card) {
 static int measure_main_text(int max_w, int line_h, int fs, bool cloze_answer,
                              bool is_question) {
   if (cloze_answer)
-    return sk_draw_text_wrapped(.segments = g_cloze_segs,
+    return sk_text_draw_wrapped(.segments = g_cloze_segs,
                                 .count = g_cloze_seg_count, .y = 0,
                                 .max_width = max_w, .line_height = line_h,
                                 .font_size = fs, .measure_only = true);
-  int height = sk_draw_text_wrapped(.text = g_qtext, .y = 0, .max_width = max_w,
+  int height = sk_text_draw_wrapped(.text = g_qtext, .y = 0, .max_width = max_w,
                                     .line_height = line_h, .font_size = fs,
                                     .measure_only = true);
   if (!is_question && g_abody[0])
     height +=
-        fs + sk_draw_text_wrapped(.text = g_abody, .y = 0, .max_width = max_w,
+        fs + sk_text_draw_wrapped(.text = g_abody, .y = 0, .max_width = max_w,
                                   .line_height = line_h, .font_size = fs,
                                   .measure_only = true);
   return height;
@@ -1407,19 +1409,19 @@ static void anki_info_render(PromptState *state) {
     if (want_w > panel_w)
       panel_w = want_w;
   }
-  sk_draw_rect(.x = x - 5, .y = y - 5, .w = panel_w,
+  sk_rect_draw(.x = x - 5, .y = y - 5, .w = panel_w,
                .h = 270 + (g_big_mode ? 180 : 0), .filled = true,
                .color = sk_color_lerp(COLOR_BG, SK_BLACK, 0.6f), .radius = 6);
-  sk_draw_text(.text = "Today:", .x = x, .y = y, .font_size = title_fs,
+  sk_text_draw(.text = "Today:", .x = x, .y = y, .font_size = title_fs,
                .color = sk_color_lerp(COLOR_BG, SK_BLUE, 0.5f),
                .align = "LEFT");
   y += lh + 10;
 
   for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
-    sk_draw_text(.text = rows[i].label, .x = x, .y = y, .font_size = fs,
+    sk_text_draw(.text = rows[i].label, .x = x, .y = y, .font_size = fs,
                  .color = sk_color_lerp(COLOR_BG, SK_WHITE, 0.6f),
                  .align = "LEFT");
-    sk_draw_text(.text = rows[i].value, .x = value_x, .y = y, .font_size = fs,
+    sk_text_draw(.text = rows[i].value, .x = value_x, .y = y, .font_size = fs,
                  .align = "LEFT");
     y += lh;
   }
@@ -1433,7 +1435,7 @@ static void anki_go_to_decks(PromptState *state) {
   sk_focus_clear();
   drain_grade_keys();
   memset(state->eb->filter, 0, sizeof(state->eb->filter));
-  sk_request_refresh();
+  sk_refresh_request();
 }
 
 static void anki_toggle_big_mode(void) {
@@ -1452,7 +1454,7 @@ static void anki_toggle_big_mode(void) {
       ski_prompt_resize_animated(&g_normal_bounds, 120);
     g_big_mode = false;
   }
-  sk_request_refresh();
+  sk_refresh_request();
 }
 
 static void anki_render(PromptState *state) {
@@ -1489,7 +1491,7 @@ static void anki_render(PromptState *state) {
       g_view = ANKI_VIEW_INFO;
       g_focus_mode = false;
       sk_focus_clear();
-      sk_request_refresh();
+      sk_refresh_request();
       return;
     }
     if (sk_key_pressed(SK_KEY_D)) {
@@ -1514,7 +1516,7 @@ static void anki_render(PromptState *state) {
       g_view = ANKI_VIEW_INFO;
       g_focus_mode = false;
       sk_focus_clear();
-      sk_request_refresh();
+      sk_refresh_request();
       return;
     }
   }
@@ -1525,7 +1527,7 @@ static void anki_render(PromptState *state) {
       return;
     SkListItemCtx ctx;
     while (sk_listbox_next(&ctx)) {
-      sk_draw_text(.text = ctx.text, .x = ctx.x + 12 + (g_big_mode ? 12 : 0),
+      sk_text_draw(.text = ctx.text, .x = ctx.x + 12 + (g_big_mode ? 12 : 0),
                    .y = ctx.y + 4 + (g_big_mode ? 6 : 0),
                    .font_size = FontSize + (g_big_mode ? 8 : 0),
                    .align = "LEFT");
@@ -1533,7 +1535,7 @@ static void anki_render(PromptState *state) {
       if (d) {
         char count[64];
         snprintf(count, sizeof(count), "%d due", d->due);
-        sk_draw_text(.text = count, .x = state->width - 16, .y = ctx.y,
+        sk_text_draw(.text = count, .x = state->width - 16, .y = ctx.y,
                      .font_size = 23 + (g_big_mode ? 10 : 0), .align = "RIGHT",
                      .color = ANKI_SUB_COLOR);
       }
@@ -1564,18 +1566,18 @@ static void anki_render(PromptState *state) {
   if (text_h < avail_h)
     body_y += (avail_h - text_h) / 2;
   if (cloze_answer) {
-    sk_draw_text_wrapped(.segments = g_cloze_segs, .count = g_cloze_seg_count,
+    sk_text_draw_wrapped(.segments = g_cloze_segs, .count = g_cloze_seg_count,
                          .x = side_margin, .y = body_y, .max_width = max_w,
                          .line_height = main_fs, .font_size = main_fs,
                          .color = COLOR_TEXT, .align = "LEFT");
   } else {
     int next_y =
-        sk_draw_text_wrapped(.text = g_qtext, .x = side_margin, .y = body_y,
+        sk_text_draw_wrapped(.text = g_qtext, .x = side_margin, .y = body_y,
                              .max_width = max_w, .line_height = main_fs,
                              .font_size = main_fs, .color = ANKI_SUB_COLOR,
                              .align = "LEFT");
     if (!is_question && g_abody[0])
-      sk_draw_text_wrapped(.text = g_abody, .x = side_margin,
+      sk_text_draw_wrapped(.text = g_abody, .x = side_margin,
                            .y = next_y + main_fs, .max_width = max_w,
                            .line_height = main_fs, .font_size = main_fs,
                            .color = COLOR_TEXT, .align = "LEFT");
@@ -1608,9 +1610,8 @@ static void anki_render(PromptState *state) {
       int iv_y = by - (g_big_mode ? 44 : 34);
       for (int i = 0; i < 4; i++) {
         int tw = sk_text_width(ivs[i], iv_font);
-        sk_draw_text(.text = ivs[i],
-                     .x = bx + i * (bw + gap) + (bw - tw) / 2, .y = iv_y,
-                     .font_size = iv_font, .align = "LEFT",
+        sk_text_draw(.text = ivs[i], .x = bx + i * (bw + gap) + (bw - tw) / 2,
+                     .y = iv_y, .font_size = iv_font, .align = "LEFT",
                      .color = ANKI_SUB_COLOR);
       }
     } else {
@@ -1625,7 +1626,7 @@ static void anki_render(PromptState *state) {
           {learning_buf, SK_RED}, {" + ", ANKI_SUB_COLOR},
           {due_buf, SK_GREEN},
       };
-      sk_draw_text_segments(.segments = segments, .count = 5,
+      sk_text_draw_segments(.segments = segments, .count = 5,
                             .x = g_big_mode ? state->width / 2 : 435,
                             .y = state->height - (g_big_mode ? 170 : 108),
                             .font_size = 20 + (g_big_mode ? 10 : 0),
@@ -1636,7 +1637,7 @@ static void anki_render(PromptState *state) {
                       .x = (state->width - show_w) / 2, .h = show_h,
                       .w = show_w,
                       .y = state->height - (g_big_mode ? show_h + 40 : 76),
-                       .font_size = btn_font);
+                      .font_size = btn_font);
     }
   }
 }
@@ -1717,7 +1718,7 @@ SKALD_FEATURE_SHUTDOWN {
 
 SKALD_FEATURE_INIT {
   SkSettingsEntry *anki =
-      sk_add_settings_entry(.name = "Anki", .icon = "/anki.png",
+      sk_settings_entry_add_spec(.name = "Anki", .icon = "/anki.png",
                             .desc = "Configure Anki Settings");
 
   sk_settings_entry_add_checkbox(

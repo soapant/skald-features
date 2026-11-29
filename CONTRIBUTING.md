@@ -1,18 +1,31 @@
 # Contributing
 
-This repo holds the maintainer's own features for Skald. For now I accept:
+This repo holds my own features for Skald, plus community contributions.
+Skald's API is unstable, so expect things to change.
+
+## What I accept
 
 - **Bug fixes** to existing features
-- **Compatibility updates** when Skald's API changes (mostly will be done by me)
-- **Docs and typo fixes**
-- **New Features**
+- **Compatibility updates** when Skald's API changes (I'll do most of these myself)
+- **New features.** I might look at them, but there are no promises or
+  timeline. It depends on my time and on whether the feature fits.
+
+## Language
+
+Features can be written in C or Lua. Lua support isn't stable yet, so for now
+write features in **C**. This will change.
 
 ## Rules for changes
-1. **Public API only.** Use `skapi.h`. Don't include or use core internals(right now this is possible won't be in the future).
-2. **One feature per folder:** this isnt a limit but its cleaner that way.
+
+1. **Public API only.** Use `skapi.h` and don't use core internals. They are
+   reachable today, but that will be blocked later, and code that depends on
+   them will break.
+2. **One feature per folder:** the source (`.c` or `.lua`) manifest is generated automatically.
 3. **Clean shutdown.** Join threads, free memory, and release resources in
-   `SKALD_FEATURE_SHUTDOWN`. Features get reloaded often, so leaks add up.
-4. **No surprises.** No network calls, telemetry, or hardcoded personal paths(will be checked for).
+   `SKALD_FEATURE_SHUTDOWN`.
+4. **No surprises.** No telemetry and no hardcoded personal paths. Network
+   access is only OK if the feature needs it and its README says what it
+   connects to and why. I check this when reviewing.
 5. **Match the existing style** and keep changes small and single-purpose.
 
 By contributing, you agree your code is licensed under this repo's MIT License.

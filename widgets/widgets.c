@@ -187,7 +187,7 @@ static void draw_usage(const char *label, unsigned long long used,
     free(used_str);
     free(total_str);
   }
-  sk_draw_text(.text = buf, .x = 10, .y = 6, .font_size = s_widget_font_size,
+  sk_text_draw(.text = buf, .x = 10, .y = 6, .font_size = s_widget_font_size,
                .color = usage_color(used, total), .align = "LEFT");
 }
 
@@ -209,12 +209,12 @@ static void widgets_cpu_usage_render(SkWidgetState *state) {
   char buf[128];
   if (total == 0) {
     snprintf(buf, sizeof(buf), "CPU Usage:??");
-    sk_draw_text(.text = buf, .x = 10, .y = 6, .font_size = s_widget_font_size,
+    sk_text_draw(.text = buf, .x = 10, .y = 6, .font_size = s_widget_font_size,
                  .color = RGB(255, 255, 255), .align = "LEFT");
     return;
   }
   snprintf(buf, sizeof(buf), "CPU Usage:%3llu%%", (used * 100ULL) / total);
-  sk_draw_text(.text = buf, .x = 10, .y = 6, .font_size = s_widget_font_size,
+  sk_text_draw(.text = buf, .x = 10, .y = 6, .font_size = s_widget_font_size,
                .color = usage_color(used, total), .align = "LEFT");
 }
 
@@ -227,7 +227,7 @@ static void widgets_date_and_time_render(SkWidgetState *state) {
 
   strftime(buf, sizeof(buf), "%A %B %d %H:%M:%S", tm);
 
-  sk_draw_text(.text = buf, .x = 10, .y = 6, .font_size = s_widget_font_size,
+  sk_text_draw(.text = buf, .x = 10, .y = 6, .font_size = s_widget_font_size,
                .color = RGB(220, 220, 220), .align = "LEFT");
 }
 
@@ -253,7 +253,7 @@ static void widgets_internet_render(SkWidgetState *state) {
   }
   if (!icon)
     return;
-  sk_draw_image(.path = icon, .x = 40, .y = 2, .w = NET_ICON_SIZE,
+  sk_image_draw(.path = icon, .x = 40, .y = 2, .w = NET_ICON_SIZE,
                 .h = NET_ICON_SIZE);
 }
 
@@ -379,10 +379,10 @@ static void net_usage_tick(void) {
 
 static void net_row(int y, const char *label, const char *value,
                     unsigned long color) {
-  sk_draw_text(.text = label, .x = NET_PAD, .y = y,
+  sk_text_draw(.text = label, .x = NET_PAD, .y = y,
                .font_size = s_widget_font_size, .color = color,
                .align = "LEFT");
-  sk_draw_text(.text = value, .x = NET_POPUP_W - NET_PAD, .y = y,
+  sk_text_draw(.text = value, .x = NET_POPUP_W - NET_PAD, .y = y,
                .font_size = s_widget_font_size, .color = RGB(235, 235, 245),
                .align = "RIGHT");
 }
@@ -473,7 +473,7 @@ SKALD_FEATURE_INIT {
                 .render = widgets_internet_render);
 
   SkSettingsEntry *entry =
-      sk_add_settings_entry(.name = "Widgets", .icon = "/widgets.png",
+      sk_settings_entry_add_spec(.name = "Widgets", .icon = "/widgets.png",
                             .desc = "Desktop widget refresh and appearance.");
   SkSettingsEditboxField fps_field = {.name = "fps",
                                       .label = "FPS:",

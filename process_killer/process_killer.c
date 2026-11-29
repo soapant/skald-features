@@ -12,6 +12,7 @@
 #define PK_NAME_LEN 64
 #define PK_ROW_LEN 160
 #define PK_SORT_MODES 3
+
 typedef struct {
   char name[PK_NAME_LEN];
   unsigned long long rss_kb;
@@ -32,6 +33,7 @@ static int pk_refresh_ms(void) {
   int ms = sk_config_setting_get_int("ProcessKiller.RefreshMs");
   return ms < 100 ? 100 : ms;
 }
+
 static SkTimer pk_last_collect;
 static bool pk_collect_started = false;
 static char pk_rows[PK_MAX][PK_ROW_LEN];
@@ -169,6 +171,7 @@ static void pk_collect_running_processes(void) {
     DWORD pid;
     ULONGLONG cpu_start;
   } CpuSample;
+
   static CpuSample samples[PK_MAX];
   int sample_count = 0;
 
@@ -314,7 +317,8 @@ static void pk_split_row(const char *row, char *name, size_t name_len,
 
 static void pk_build_rows(void) {
   for (int i = 0; i < pk_count; i++) {
-    char *mem = sk_string_format_bytes((unsigned long long)pk[i].rss_kb * 1024ULL);
+    char *mem =
+        sk_string_format_bytes((unsigned long long)pk[i].rss_kb * 1024ULL);
     snprintf(pk_rows[i], PK_ROW_LEN, "%.48s | %.20s | %.1f", pk[i].name,
              mem ? mem : "?", pk[i].cpu);
     free(mem);
@@ -351,7 +355,7 @@ static bool pk_enter_callback(PromptState *state) {
 static void pk_refresh_callback(PromptState *state) {
   pk_last_collect = sk_timer_start();
   pk_collect_started = true;
- pk_collect_and_sort();
+  pk_collect_and_sort();
   sk_listbox_populate(.lb = state->lb, .filter = state->eb->filter,
                       .items = pk_items, .count = pk_count);
 }
@@ -359,7 +363,6 @@ static void pk_refresh_callback(PromptState *state) {
 #define PK_COL_MEM 430
 #define PK_COL_CPU 600
 #define PK_RECT_COLOR sk_color_lerp(COLOR_BG, SK_BLACK, 0.32f);
-
 
 static void pk_render_callback(PromptState *state) {
   if (!state)
@@ -382,16 +385,16 @@ static void pk_render_callback(PromptState *state) {
                         .count = pk_count);
   }
 
-  sk_draw_text(.text = "memory", .x = PK_COL_MEM, .y = 8, .font_size = 13,
+  sk_text_draw(.text = "memory", .x = PK_COL_MEM, .y = 8, .font_size = 13,
                .align = "LEFT", .color = RGB(130, 130, 160));
-  sk_draw_text(.text = "cpu", .x = PK_COL_CPU, .y = 8, .font_size = 13,
+  sk_text_draw(.text = "cpu", .x = PK_COL_CPU, .y = 8, .font_size = 13,
                .align = "LEFT", .color = RGB(130, 130, 160));
 
   char sort_label[64];
   snprintf(sort_label, sizeof(sort_label), "current sort: %s",
            pk_sort_label(pk_sort_mode()));
 
-  sk_draw_text(.text = sort_label, .x = 880, .y = 8, .font_size = 13,
+  sk_text_draw(.text = sort_label, .x = 880, .y = 8, .font_size = 13,
                .align = "RIGHT", .color = RGB(160, 160, 190));
 
   sk_editbox_place();
@@ -414,8 +417,8 @@ static void pk_render_callback(PromptState *state) {
     r_text.color = PK_RECT_COLOR;
     r_text.radius = 5;
     r_text.filled = true;
-    ski_draw_rect(&r_text);
-    sk_draw_text(.text = name, .x = ctx.x + 14, .y = ctx.y + 4, .align = "LEFT",
+    ski_rect_draw(&r_text);
+    sk_text_draw(.text = name, .x = ctx.x + 14, .y = ctx.y + 4, .align = "LEFT",
                  .pad = ctx.x + 14);
 
     SkRect r_mem = sk_text_bounds(.text = mem, .x = PK_COL_MEM, .y = ctx.y + 4,
@@ -423,16 +426,16 @@ static void pk_render_callback(PromptState *state) {
     r_mem.color = PK_RECT_COLOR;
     r_mem.radius = 5;
     r_mem.filled = true;
-    ski_draw_rect(&r_mem);
-    sk_draw_text(.text = mem, .x = PK_COL_MEM, .y = ctx.y + 4, .align = "LEFT");
+    ski_rect_draw(&r_mem);
+    sk_text_draw(.text = mem, .x = PK_COL_MEM, .y = ctx.y + 4, .align = "LEFT");
 
     SkRect r_cpu = sk_text_bounds(.text = cpu, .x = PK_COL_CPU, .y = ctx.y + 4,
                                   .align = "LEFT");
     r_cpu.color = PK_RECT_COLOR;
     r_cpu.radius = 5;
     r_cpu.filled = true;
-    ski_draw_rect(&r_cpu);
-    sk_draw_text(.text = cpu, .x = PK_COL_CPU, .y = ctx.y + 4, .align = "LEFT");
+    ski_rect_draw(&r_cpu);
+    sk_text_draw(.text = cpu, .x = PK_COL_CPU, .y = ctx.y + 4, .align = "LEFT");
   }
   sk_listbox_end();
 }
@@ -462,7 +465,7 @@ SKALD_FEATURE_INIT {
                  .on_action = trigger_process_killer, .icon = "/skull.png");
 
   SkSettingsEntry *entry =
-      sk_add_settings_entry(.name = "Process Killer", .icon = "/skull.png",
+      sk_settings_entry_add_spec(.name = "Process Killer", .icon = "/skull.png",
                             .desc = "Process list refresh and sorting.");
   SkSettingsEditboxField field = {.name = "refresh_ms",
                                   .label = "ms:",

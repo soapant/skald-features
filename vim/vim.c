@@ -9,7 +9,6 @@ typedef enum {
   VIM_MODE_VISUAL,
   VIM_MODE_ANY
 } VimMode;
-
 static void vim_enter_normal_mode(void);
 static void vim_set_insert_mode(void);
 static void vim_set_normal_mode(void);
@@ -114,27 +113,22 @@ static void vim_visual_left(void) {
   vim_move_left();
   vim_sel_sync();
 }
-
 static void vim_visual_right(void) {
   vim_move_right();
   vim_sel_sync();
 }
-
 static void vim_visual_word_forward(void) {
   vim_word_forward();
   vim_sel_sync();
 }
-
 static void vim_visual_word_backward(void) {
   vim_word_backward();
   vim_sel_sync();
 }
-
 static void vim_visual_line_start(void) {
   vim_line_start();
   vim_sel_sync();
 }
-
 static void vim_visual_line_end(void) {
   vim_line_end();
   vim_sel_sync();
@@ -552,21 +546,18 @@ static void vim_on_prompt_open(void) {
   visual_mark = -1;
   vim_sel_clear();
 }
-
 static void vim_go_to_bottom(void) {
   PromptState *ps = sk_prompt_current();
   if (!ps || !ps->lb)
     return;
   ps->lb->selected_index = ps->lb->item_count - 1;
 }
-
 static void vim_go_to_top(void) {
   PromptState *ps = sk_prompt_current();
   if (!ps || !ps->lb)
     return;
   ps->lb->selected_index = 0;
 }
-
 static void vim_ctrlenter(void) {
   PromptState *ps = sk_prompt_current();
   if (!ps || !ps->lb)
@@ -574,7 +565,6 @@ static void vim_ctrlenter(void) {
   if (ps->callbacks->ctrl_enter)
     ps->callbacks->ctrl_enter(ps);
 }
-
 static void vim_edit_text(void) {
   PromptState *ps = sk_prompt_current();
   if (!ps || !ps->lb)
@@ -582,7 +572,6 @@ static void vim_edit_text(void) {
   if (ps->callbacks->edit)
     ps->callbacks->edit(ps);
 }
-
 static void vim_move_left(void) {
   PromptState *ps = sk_prompt_current();
   if (!ps || !ps->eb)
@@ -598,7 +587,6 @@ static void vim_move_right(void) {
     ps->eb->cursor++;
   }
 }
-
 static void vim_delete_line(void) {
   PromptState *ps = sk_prompt_current();
   if (!ps || !ps->eb)

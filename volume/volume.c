@@ -299,7 +299,8 @@ cleanup:
       free(out);
   }
   if (volume > 0) {
-    out = sk_terminal_run_blocking("pactl set-sink-mute @DEFAULT_SINK@ 0");
+    out = sk_terminal_run_blocking(
+        "pactl set-sink-mute @DEFAULT_SINK@ 0");
     if (out)
       free(out);
   }
@@ -361,36 +362,30 @@ void toggle_play_pause(void) {
 static void increment_volume() { set_volume(get_current_volume() + 10); }
 
 static void decrement_volume() { set_volume(get_current_volume() - 10); }
-
 static void set_volume_to_25() { set_volume(25); }
-
 static void set_volume_to_50() { set_volume(50); }
-
 static void set_volume_to_75() { set_volume(75); }
-
 static void set_volume_to_100() { set_volume(100); }
-
 static void set_volume_to_0() { set_volume(0); }
 
 SKALD_FEATURE_INIT {
   sk_cc_entry_add(.type = "Volume Control",
-                  .display_name = "Increment Volume By 10",
-                  .on_action = increment_volume, .icon = "/volume.png");
+               .display_name = "Increment Volume By 10",
+               .on_action = increment_volume, .icon = "/volume.png");
   sk_cc_entry_add(.type = "Volume Control",
-                  .display_name = "Decrement Volume By 10",
-                  .on_action = decrement_volume, .icon = "/volume.png");
+               .display_name = "Decrement Volume By 10",
+               .on_action = decrement_volume, .icon = "/volume.png");
   sk_cc_entry_add(.type = "Volume Control", .display_name = "Set Volume To 0%",
-                  .on_action = set_volume_to_0, .icon = "/volume.png");
+               .on_action = set_volume_to_0, .icon = "/volume.png");
   sk_cc_entry_add(.type = "Volume Control", .display_name = "Set Volume To 25%",
-                  .on_action = set_volume_to_25, .icon = "/volume.png");
+               .on_action = set_volume_to_25, .icon = "/volume.png");
   sk_cc_entry_add(.type = "Volume Control", .display_name = "Set Volume To 50%",
-                  .on_action = set_volume_to_50, .icon = "/volume.png");
+               .on_action = set_volume_to_50, .icon = "/volume.png");
   sk_cc_entry_add(.type = "Volume Control", .display_name = "Set Volume To 75%",
-                  .on_action = set_volume_to_75, .icon = "/volume.png");
-  sk_cc_entry_add(.type = "Volume Control",
-                  .display_name = "Set Volume To 100%",
-                  .on_action = set_volume_to_100, .icon = "/volume.png");
+               .on_action = set_volume_to_75, .icon = "/volume.png");
+  sk_cc_entry_add(.type = "Volume Control", .display_name = "Set Volume To 100%",
+               .on_action = set_volume_to_100, .icon = "/volume.png");
   sk_cc_entry_add(.type = "Volume Control", .display_name = "Toggle Play/Pause",
-                  .on_action = toggle_play_pause, .icon = "/volume.png");
+               .on_action = toggle_play_pause, .icon = "/volume.png");
   sk_cap_register("toggle.playpause", toggle_play_pause);
 }

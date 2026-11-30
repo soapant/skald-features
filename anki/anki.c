@@ -1,5 +1,4 @@
 #include "core/skapi.h"
-#include "sqlite3.h"
 #include <ctype.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -91,66 +90,6 @@ static size_t g_cloze_pool_len;
 static long long g_last_revlog_ms;
 static bool g_revlog_init;
 
-static SkLibrary g_sqlite_lib = NULL;
-static int (*q_open)(const char *, sqlite3 **, int, const char *);
-static int (*q_close)(sqlite3 *);
-static int (*q_exec)(sqlite3 *, const char *,
-                     int (*)(void *, int, char **, char **), void *, char **);
-static int (*q_prepare)(sqlite3 *, const char *, int, sqlite3_stmt **,
-                        const char **);
-static int (*q_step)(sqlite3_stmt *);
-static int (*q_finalize)(sqlite3_stmt *);
-static int (*q_bind_i64)(sqlite3_stmt *, int, sqlite3_int64);
-static const unsigned char *(*q_col_text)(sqlite3_stmt *, int);
-static sqlite3_int64 (*q_col_i64)(sqlite3_stmt *, int);
-static const char *(*q_errmsg)(sqlite3 *);
-
-static bool sqlite_init(void) {
-  if (g_sqlite_lib)
-    return q_open && q_prepare && q_step && q_finalize && q_exec;
-  char buf[1024] = {0};
-  char *dir = sk_path_feature("anki");
-  if (!dir)
-    return false;
-#if defined(_WIN32)
-  snprintf(buf, sizeof(buf), "%s/sqlite3.dll", dir);
-#elif defined(__APPLE__)
-  snprintf(buf, sizeof(buf), "%s/libsqlite3.dylib", dir);
-#else
-  snprintf(buf, sizeof(buf), "%s/libsqlite3.so", dir);
-#endif
-  free(dir);
-  g_sqlite_lib = sk_library_open(buf);
-  if (!g_sqlite_lib)
-    return false;
-  sk_library_register("sqlite", g_sqlite_lib);
-  q_open =
-      (int (*)(const char *, sqlite3 **, int, const char *))sk_library_symbol(
-          g_sqlite_lib, "sqlite3_open_v2");
-  q_close =
-      (int (*)(sqlite3 *))sk_library_symbol(g_sqlite_lib, "sqlite3_close");
-  q_exec =
-      (int (*)(sqlite3 *, const char *, int (*)(void *, int, char **, char **),
-               void *, char **))sk_library_symbol(g_sqlite_lib, "sqlite3_exec");
-  q_prepare = (int (*)(sqlite3 *, const char *, int, sqlite3_stmt **,
-                       const char **))sk_library_symbol(g_sqlite_lib,
-                                                        "sqlite3_prepare_v2");
-  q_step =
-      (int (*)(sqlite3_stmt *))sk_library_symbol(g_sqlite_lib, "sqlite3_step");
-  q_finalize = (int (*)(sqlite3_stmt *))sk_library_symbol(g_sqlite_lib,
-                                                          "sqlite3_finalize");
-  q_bind_i64 = (int (*)(sqlite3_stmt *, int, sqlite3_int64))sk_library_symbol(
-      g_sqlite_lib, "sqlite3_bind_int64");
-  q_col_text = (const unsigned char *(*)(sqlite3_stmt *, int))sk_library_symbol(
-      g_sqlite_lib, "sqlite3_column_text");
-  q_col_i64 = (sqlite3_int64 (*)(sqlite3_stmt *, int))sk_library_symbol(
-      g_sqlite_lib, "sqlite3_column_int64");
-  q_errmsg = (const char *(*)(sqlite3 *))sk_library_symbol(g_sqlite_lib,
-                                                           "sqlite3_errmsg");
-  return q_open && q_close && q_exec && q_prepare && q_step && q_finalize &&
-         q_bind_i64 && q_col_text && q_col_i64 && q_errmsg;
-}
-
 static bool anki_db_path(char *out, size_t n) {
   const char *home = sk_path_user();
   if (!home || !home[0])
@@ -169,9 +108,9 @@ static bool anki_db_path(char *out, size_t n) {
 
 static bool db_open(const char *path, int flags, sqlite3 **out) {
   *out = NULL;
-  if (q_open(path, out, flags, NULL) != SQLITE_OK) {
+  if (sk_sqlite3_open_v2(path, out, flags, NULL) != SQLITE_OK) {
     if (*out)
-      q_close(*out);
+      sk_sqlite3_close(*out);
     *out = NULL;
     return false;
   }
@@ -180,11 +119,11 @@ static bool db_open(const char *path, int flags, sqlite3 **out) {
 
 static void load_crt(sqlite3 *db) {
   sqlite3_stmt *st = NULL;
-  if (q_prepare(db, "SELECT crt FROM col;", -1, &st, NULL) != SQLITE_OK)
+  if (sk_sqlite3_prepare_v2(db, "SELECT crt FROM col;", -1, &st, NULL) != SQLITE_OK)
     return;
-  if (q_step(st) == SQLITE_ROW)
-    g_crt = (long long)q_col_i64(st, 0);
-  q_finalize(st);
+  if (sk_sqlite3_step(st) == SQLITE_ROW)
+    g_crt = (long long)sk_sqlite3_column_int64(st, 0);
+  sk_sqlite3_finalize(st);
 }
 
 static long long due_to_ts(long long now, int queue, long long due) {
@@ -257,10 +196,6 @@ static int deck_cmp(const void *a, const void *b) {
 
 static void load_decks(void) {
   free_decks();
-  if (!sqlite_init()) {
-    fprintf(stderr, "anki: could not load bundled SQLite library\n");
-    return;
-  }
   char path[1024];
   if (!anki_db_path(path, sizeof(path))) {
     fprintf(stderr, "anki: could not resolve the home directory\n");
@@ -275,10 +210,10 @@ static void load_decks(void) {
   long long now = (long long)time(NULL);
 
   sqlite3_stmt *st = NULL;
-  if (q_prepare(db, "SELECT id, name FROM decks;", -1, &st, NULL) ==
+  if (sk_sqlite3_prepare_v2(db, "SELECT id, name FROM decks;", -1, &st, NULL) ==
       SQLITE_OK) {
-    while (q_step(st) == SQLITE_ROW) {
-      const unsigned char *raw = q_col_text(st, 1);
+    while (sk_sqlite3_step(st) == SQLITE_ROW) {
+      const unsigned char *raw = sk_sqlite3_column_text(st, 1);
       if (!raw)
         continue;
       const char *name = (const char *)raw;
@@ -288,25 +223,25 @@ static void load_decks(void) {
         break;
       AnkiDeck *d = &g_decks[g_deck_count++];
       memset(d, 0, sizeof(*d));
-      d->id = (long long)q_col_i64(st, 0);
+      d->id = (long long)sk_sqlite3_column_int64(st, 0);
       snprintf(d->name, sizeof(d->name), "%s", name);
     }
-    q_finalize(st);
+    sk_sqlite3_finalize(st);
   } else {
-    fprintf(stderr, "anki: deck query failed: %s\n", q_errmsg(db));
+    fprintf(stderr, "anki: deck query failed: %s\n", sk_sqlite3_errmsg(db));
   }
 
   st = NULL;
-  if (q_prepare(db,
+  if (sk_sqlite3_prepare_v2(db,
                 "SELECT did, due, queue, odid, odue FROM cards "
                 "WHERE queue >= 0;",
                 -1, &st, NULL) == SQLITE_OK) {
-    while (q_step(st) == SQLITE_ROW) {
-      long long did = (long long)q_col_i64(st, 0);
-      long long due = (long long)q_col_i64(st, 1);
-      int queue = (int)q_col_i64(st, 2);
-      long long odid = (long long)q_col_i64(st, 3);
-      long long odue = (long long)q_col_i64(st, 4);
+    while (sk_sqlite3_step(st) == SQLITE_ROW) {
+      long long did = (long long)sk_sqlite3_column_int64(st, 0);
+      long long due = (long long)sk_sqlite3_column_int64(st, 1);
+      int queue = (int)sk_sqlite3_column_int64(st, 2);
+      long long odid = (long long)sk_sqlite3_column_int64(st, 3);
+      long long odue = (long long)sk_sqlite3_column_int64(st, 4);
       for (int i = 0; i < g_deck_count; i++) {
         if (g_decks[i].id == did) {
           if (due_to_ts(now, queue, odid != 0 ? odue : due) <= now)
@@ -315,15 +250,15 @@ static void load_decks(void) {
         }
       }
     }
-    q_finalize(st);
+    sk_sqlite3_finalize(st);
   } else {
-    fprintf(stderr, "anki: due-count query failed: %s\n", q_errmsg(db));
+    fprintf(stderr, "anki: due-count query failed: %s\n", sk_sqlite3_errmsg(db));
   }
   if (g_deck_count > 1)
     qsort(g_decks, (size_t)g_deck_count, sizeof(*g_decks), deck_cmp);
   for (int i = 0; i < g_deck_count; i++)
     g_deck_items[i] = g_decks[i].name;
-  q_close(db);
+  sk_sqlite3_close(db);
 }
 
 static int card_cmp(const void *a, const void *b) {
@@ -348,10 +283,6 @@ static void load_cards(const char *deck_name) {
   free_cards();
   g_deck_name[0] = '\0';
   snprintf(g_deck_name, sizeof(g_deck_name), "%s", deck_name ? deck_name : "");
-  if (!sqlite_init()) {
-    fprintf(stderr, "anki: could not load bundled SQLite library\n");
-    return;
-  }
   char path[1024];
   if (!anki_db_path(path, sizeof(path))) {
     fprintf(stderr, "anki: could not resolve the home directory\n");
@@ -367,57 +298,57 @@ static void load_cards(const char *deck_name) {
   long long deck_id = 0;
   bool found = false;
   sqlite3_stmt *st = NULL;
-  if (q_prepare(db, "SELECT id, name FROM decks;", -1, &st, NULL) ==
+  if (sk_sqlite3_prepare_v2(db, "SELECT id, name FROM decks;", -1, &st, NULL) ==
       SQLITE_OK) {
-    while (q_step(st) == SQLITE_ROW) {
-      const unsigned char *name = q_col_text(st, 1);
+    while (sk_sqlite3_step(st) == SQLITE_ROW) {
+      const unsigned char *name = sk_sqlite3_column_text(st, 1);
       if (name && strcmp((const char *)name, g_deck_name) == 0) {
-        deck_id = (long long)q_col_i64(st, 0);
+        deck_id = (long long)sk_sqlite3_column_int64(st, 0);
         found = true;
         break;
       }
     }
-    q_finalize(st);
+    sk_sqlite3_finalize(st);
   } else {
-    fprintf(stderr, "anki: deck lookup failed: %s\n", q_errmsg(db));
+    fprintf(stderr, "anki: deck lookup failed: %s\n", sk_sqlite3_errmsg(db));
   }
   if (!found) {
-    q_close(db);
+    sk_sqlite3_close(db);
     return;
   }
 
   long long now = (long long)time(NULL);
   st = NULL;
-  if (q_prepare(db,
+  if (sk_sqlite3_prepare_v2(db,
                 "SELECT c.id, n.flds, c.due, c.queue, c.ivl, c.factor, "
                 "c.reps, c.lapses, c.odid, c.odue FROM notes n JOIN "
                 "cards c ON n.id = c.nid WHERE c.did = ? AND "
                 "c.queue >= 0;",
                 -1, &st, NULL) == SQLITE_OK) {
-    q_bind_i64(st, 1, deck_id);
-    while (q_step(st) == SQLITE_ROW) {
-      int queue = (int)q_col_i64(st, 3);
-      long long odid = (long long)q_col_i64(st, 8);
-      long long odue = (long long)q_col_i64(st, 9);
-      long long due = odid != 0 ? odue : (long long)q_col_i64(st, 2);
+    sk_sqlite3_bind_int64(st, 1, deck_id);
+    while (sk_sqlite3_step(st) == SQLITE_ROW) {
+      int queue = (int)sk_sqlite3_column_int64(st, 3);
+      long long odid = (long long)sk_sqlite3_column_int64(st, 8);
+      long long odue = (long long)sk_sqlite3_column_int64(st, 9);
+      long long due = odid != 0 ? odue : (long long)sk_sqlite3_column_int64(st, 2);
       long long ts = due_to_ts(now, queue, due);
       if (ts > now)
         continue;
-      const unsigned char *flds = q_col_text(st, 1);
+      const unsigned char *flds = sk_sqlite3_column_text(st, 1);
       if (!flds)
         continue;
       if (!cards_reserve(g_card_count + 1))
         break;
       AnkiCard *c = &g_cards[g_card_count++];
       memset(c, 0, sizeof(*c));
-      c->id = (long long)q_col_i64(st, 0);
+      c->id = (long long)sk_sqlite3_column_int64(st, 0);
       c->due = due;
       c->due_ts = ts;
-      c->ivl = (long long)q_col_i64(st, 4);
-      c->factor = (long long)q_col_i64(st, 5);
+      c->ivl = (long long)sk_sqlite3_column_int64(st, 4);
+      c->factor = (long long)sk_sqlite3_column_int64(st, 5);
       c->queue = queue;
-      c->reps = (int)q_col_i64(st, 6);
-      c->lapses = (int)q_col_i64(st, 7);
+      c->reps = (int)sk_sqlite3_column_int64(st, 6);
+      c->lapses = (int)sk_sqlite3_column_int64(st, 7);
       c->odid = (int)odid;
       c->cloze = strstr((const char *)flds, "{{c") != NULL;
       size_t flen = strlen((const char *)flds) + 1;
@@ -428,11 +359,11 @@ static void load_cards(const char *deck_name) {
       }
       memcpy(c->flds, flds, flen);
     }
-    q_finalize(st);
+    sk_sqlite3_finalize(st);
   } else {
-    fprintf(stderr, "anki: card query failed: %s\n", q_errmsg(db));
+    fprintf(stderr, "anki: card query failed: %s\n", sk_sqlite3_errmsg(db));
   }
-  q_close(db);
+  sk_sqlite3_close(db);
   if (g_card_count > 1)
     qsort(g_cards, (size_t)g_card_count, sizeof(*g_cards), card_cmp);
 }
@@ -942,11 +873,11 @@ static void init_revlog_id(sqlite3 *db) {
     return;
   g_revlog_init = true;
   sqlite3_stmt *st = NULL;
-  if (q_prepare(db, "SELECT MAX(id) FROM revlog;", -1, &st, NULL) ==
+  if (sk_sqlite3_prepare_v2(db, "SELECT MAX(id) FROM revlog;", -1, &st, NULL) ==
       SQLITE_OK) {
-    if (q_step(st) == SQLITE_ROW)
-      g_last_revlog_ms = (long long)q_col_i64(st, 0);
-    q_finalize(st);
+    if (sk_sqlite3_step(st) == SQLITE_ROW)
+      g_last_revlog_ms = (long long)sk_sqlite3_column_int64(st, 0);
+    sk_sqlite3_finalize(st);
   }
 }
 
@@ -954,8 +885,6 @@ static void grade_card(int grade, double elapsed_ms) {
   if (!g_cards || g_card_pos < 0 || g_card_pos >= g_card_count)
     return;
   AnkiCard *c = &g_cards[g_card_pos];
-  if (!sqlite_init())
-    return;
   char path[1024];
   if (!anki_db_path(path, sizeof(path)))
     return;
@@ -971,20 +900,20 @@ static void grade_card(int grade, double elapsed_ms) {
   int lapses = c->lapses;
   int queue = c->queue;
   sqlite3_stmt *cur = NULL;
-  if (q_prepare(db,
+  if (sk_sqlite3_prepare_v2(db,
                 "SELECT ivl, factor, reps, lapses, queue, odid FROM "
                 "cards WHERE id = ?;",
                 -1, &cur, NULL) == SQLITE_OK) {
-    q_bind_i64(cur, 1, c->id);
-    if (q_step(cur) == SQLITE_ROW) {
-      ivl = (long long)q_col_i64(cur, 0);
-      factor = (long long)q_col_i64(cur, 1);
-      reps = (int)q_col_i64(cur, 2) + 1;
-      lapses = (int)q_col_i64(cur, 3);
-      queue = (int)q_col_i64(cur, 4);
-      c->odid = (int)q_col_i64(cur, 5);
+    sk_sqlite3_bind_int64(cur, 1, c->id);
+    if (sk_sqlite3_step(cur) == SQLITE_ROW) {
+      ivl = (long long)sk_sqlite3_column_int64(cur, 0);
+      factor = (long long)sk_sqlite3_column_int64(cur, 1);
+      reps = (int)sk_sqlite3_column_int64(cur, 2) + 1;
+      lapses = (int)sk_sqlite3_column_int64(cur, 3);
+      queue = (int)sk_sqlite3_column_int64(cur, 4);
+      c->odid = (int)sk_sqlite3_column_int64(cur, 5);
     }
-    q_finalize(cur);
+    sk_sqlite3_finalize(cur);
   }
   if (factor <= 0)
     factor = ANKI_START_FACTOR;
@@ -1046,9 +975,9 @@ static void grade_card(int grade, double elapsed_ms) {
     due_value = today + new_ivl;
   }
 
-  if (q_exec(db, "BEGIN IMMEDIATE;", NULL, NULL, NULL) != SQLITE_OK) {
-    fprintf(stderr, "anki: cannot begin transaction: %s\n", q_errmsg(db));
-    q_close(db);
+  if (sk_sqlite3_exec(db, "BEGIN IMMEDIATE;", NULL, NULL, NULL) != SQLITE_OK) {
+    fprintf(stderr, "anki: cannot begin transaction: %s\n", sk_sqlite3_errmsg(db));
+    sk_sqlite3_close(db);
     return;
   }
 
@@ -1058,21 +987,21 @@ static void grade_card(int grade, double elapsed_ms) {
            "%s=?, mod=? WHERE id=?;",
            c->odid != 0 ? "odue" : "due");
   sqlite3_stmt *st = NULL;
-  bool ok = q_prepare(db, sql, -1, &st, NULL) == SQLITE_OK;
+  bool ok = sk_sqlite3_prepare_v2(db, sql, -1, &st, NULL) == SQLITE_OK;
   if (ok) {
-    q_bind_i64(st, 1, new_ivl);
-    q_bind_i64(st, 2, factor);
-    q_bind_i64(st, 3, reps);
-    q_bind_i64(st, 4, lapses);
-    q_bind_i64(st, 5, new_queue);
-    q_bind_i64(st, 6, due_value);
-    q_bind_i64(st, 7, now);
-    q_bind_i64(st, 8, c->id);
-    ok = q_step(st) == SQLITE_DONE;
-    q_finalize(st);
+    sk_sqlite3_bind_int64(st, 1, new_ivl);
+    sk_sqlite3_bind_int64(st, 2, factor);
+    sk_sqlite3_bind_int64(st, 3, reps);
+    sk_sqlite3_bind_int64(st, 4, lapses);
+    sk_sqlite3_bind_int64(st, 5, new_queue);
+    sk_sqlite3_bind_int64(st, 6, due_value);
+    sk_sqlite3_bind_int64(st, 7, now);
+    sk_sqlite3_bind_int64(st, 8, c->id);
+    ok = sk_sqlite3_step(st) == SQLITE_DONE;
+    sk_sqlite3_finalize(st);
   }
   if (!ok)
-    fprintf(stderr, "anki: card update failed: %s\n", q_errmsg(db));
+    fprintf(stderr, "anki: card update failed: %s\n", sk_sqlite3_errmsg(db));
 
   long long rid = now * 1000;
   if (rid <= g_last_revlog_ms)
@@ -1084,43 +1013,43 @@ static void grade_card(int grade, double elapsed_ms) {
   if (ms > 86400000)
     ms = 86400000;
   st = NULL;
-  if (ok && q_prepare(db,
+  if (ok && sk_sqlite3_prepare_v2(db,
                       "INSERT INTO revlog (id, cid, usn, ease, ivl, "
                       "lastIvl, factor, time, type) VALUES "
                       "(?,?,?,?,?,?,?,?,?);",
                       -1, &st, NULL) == SQLITE_OK) {
-    q_bind_i64(st, 1, rid);
-    q_bind_i64(st, 2, c->id);
-    q_bind_i64(st, 3, -1);
-    q_bind_i64(st, 4, grade);
-    q_bind_i64(st, 5, new_ivl);
-    q_bind_i64(st, 6, ivl);
-    q_bind_i64(st, 7, factor);
-    q_bind_i64(st, 8, ms);
-    q_bind_i64(st, 9, rtype);
-    ok = q_step(st) == SQLITE_DONE;
-    q_finalize(st);
+    sk_sqlite3_bind_int64(st, 1, rid);
+    sk_sqlite3_bind_int64(st, 2, c->id);
+    sk_sqlite3_bind_int64(st, 3, -1);
+    sk_sqlite3_bind_int64(st, 4, grade);
+    sk_sqlite3_bind_int64(st, 5, new_ivl);
+    sk_sqlite3_bind_int64(st, 6, ivl);
+    sk_sqlite3_bind_int64(st, 7, factor);
+    sk_sqlite3_bind_int64(st, 8, ms);
+    sk_sqlite3_bind_int64(st, 9, rtype);
+    ok = sk_sqlite3_step(st) == SQLITE_DONE;
+    sk_sqlite3_finalize(st);
   }
   if (!ok)
-    fprintf(stderr, "anki: revlog insert failed: %s\n", q_errmsg(db));
+    fprintf(stderr, "anki: revlog insert failed: %s\n", sk_sqlite3_errmsg(db));
 
   st = NULL;
   if (ok &&
-      q_prepare(db, "UPDATE col SET mod=?;", -1, &st, NULL) == SQLITE_OK) {
-    q_bind_i64(st, 1, now);
-    ok = q_step(st) == SQLITE_DONE;
-    q_finalize(st);
+      sk_sqlite3_prepare_v2(db, "UPDATE col SET mod=?;", -1, &st, NULL) == SQLITE_OK) {
+    sk_sqlite3_bind_int64(st, 1, now);
+    ok = sk_sqlite3_step(st) == SQLITE_DONE;
+    sk_sqlite3_finalize(st);
   }
   if (!ok)
-    fprintf(stderr, "anki: collection update failed: %s\n", q_errmsg(db));
+    fprintf(stderr, "anki: collection update failed: %s\n", sk_sqlite3_errmsg(db));
 
-  if (!ok || q_exec(db, "COMMIT;", NULL, NULL, NULL) != SQLITE_OK) {
-    q_exec(db, "ROLLBACK;", NULL, NULL, NULL);
-    fprintf(stderr, "anki: transaction failed: %s\n", q_errmsg(db));
-    q_close(db);
+  if (!ok || sk_sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL) != SQLITE_OK) {
+    sk_sqlite3_exec(db, "ROLLBACK;", NULL, NULL, NULL);
+    fprintf(stderr, "anki: transaction failed: %s\n", sk_sqlite3_errmsg(db));
+    sk_sqlite3_close(db);
     return;
   }
-  q_close(db);
+  sk_sqlite3_close(db);
 
   c->queue = new_queue;
   c->ivl = new_ivl;
@@ -1712,10 +1641,6 @@ SKALD_FEATURE_SHUTDOWN {
   stats_save();
   free_cards();
   free_decks();
-  if (g_sqlite_lib) {
-    sk_library_close(g_sqlite_lib);
-    g_sqlite_lib = NULL;
-  }
 }
 
 SKALD_FEATURE_INIT {

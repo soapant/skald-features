@@ -177,7 +177,7 @@ local function render(state)
         local row_h = ctx.h > 0 and ctx.h or item_h
         local line_h = math.max(12, math.floor((row_h - 3) / 3))
         local text, tag_list = split_line(ctx.text or "")
-        sk.text_draw({
+        sk.draw_text({
             text = text,
             x = ctx.x + 11,
             y = ctx.y + 4,
@@ -186,7 +186,7 @@ local function render(state)
         local y = ctx.y + line_h + 10
         local x_offset = 0
         for _, tag in ipairs(tag_list) do
-            sk.text_draw({
+            sk.draw_text({
                 text = tag,
                 x = 14 + x_offset,
                 y = y,

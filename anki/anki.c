@@ -1200,6 +1200,7 @@ static void handle_grade_keys(void) {
     grade = 3;
   if (grade == 0)
     return;
+
   stats_check_day();
   g_today_reviewed++;
   if (grade == 1)
@@ -1466,6 +1467,7 @@ static void anki_render(PromptState *state) {
   int top_btn_y = 24 + (g_big_mode ? 24 : 0);
   int btn_font = FontSize + (g_big_mode ? 8 : 0);
   handle_grade_keys();
+
 
   if (sk_key_pressed(SK_KEY_F)) {
     if (sk_key_shift_down()) {

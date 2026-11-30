@@ -193,6 +193,7 @@ local function activate()
     fps = 15,
     capture_keys = true,
     render = render,
+    monitor_name = "auto",
     no_bg = true,
   })
 end

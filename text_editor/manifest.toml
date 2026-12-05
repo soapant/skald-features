@@ -1,0 +1,9 @@
+name = "text_editor"
+description = ""
+
+[provides]
+
+
+[depends]
+
+"control_center"

@@ -466,7 +466,7 @@ SKALD_FEATURE_INIT {
 
   SkSettingsEntry *entry =
       sk_settings_entry_add_spec(.name = "Process Killer", .icon = "/skull.png",
-                            .desc = "Process list refresh and sorting.");
+                                 .desc = "Process list refresh and sorting.");
   SkSettingsEditboxField field = {.name = "refresh_ms",
                                   .label = "ms:",
                                   .key = "ProcessKiller.RefreshMs",

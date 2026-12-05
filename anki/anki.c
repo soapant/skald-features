@@ -119,7 +119,8 @@ static bool db_open(const char *path, int flags, sqlite3 **out) {
 
 static void load_crt(sqlite3 *db) {
   sqlite3_stmt *st = NULL;
-  if (sk_sqlite3_prepare_v2(db, "SELECT crt FROM col;", -1, &st, NULL) != SQLITE_OK)
+  if (sk_sqlite3_prepare_v2(db, "SELECT crt FROM col;", -1, &st, NULL) !=
+      SQLITE_OK)
     return;
   if (sk_sqlite3_step(st) == SQLITE_ROW)
     g_crt = (long long)sk_sqlite3_column_int64(st, 0);
@@ -233,9 +234,9 @@ static void load_decks(void) {
 
   st = NULL;
   if (sk_sqlite3_prepare_v2(db,
-                "SELECT did, due, queue, odid, odue FROM cards "
-                "WHERE queue >= 0;",
-                -1, &st, NULL) == SQLITE_OK) {
+                            "SELECT did, due, queue, odid, odue FROM cards "
+                            "WHERE queue >= 0;",
+                            -1, &st, NULL) == SQLITE_OK) {
     while (sk_sqlite3_step(st) == SQLITE_ROW) {
       long long did = (long long)sk_sqlite3_column_int64(st, 0);
       long long due = (long long)sk_sqlite3_column_int64(st, 1);
@@ -252,7 +253,8 @@ static void load_decks(void) {
     }
     sk_sqlite3_finalize(st);
   } else {
-    fprintf(stderr, "anki: due-count query failed: %s\n", sk_sqlite3_errmsg(db));
+    fprintf(stderr, "anki: due-count query failed: %s\n",
+            sk_sqlite3_errmsg(db));
   }
   if (g_deck_count > 1)
     qsort(g_decks, (size_t)g_deck_count, sizeof(*g_decks), deck_cmp);
@@ -319,18 +321,20 @@ static void load_cards(const char *deck_name) {
 
   long long now = (long long)time(NULL);
   st = NULL;
-  if (sk_sqlite3_prepare_v2(db,
-                "SELECT c.id, n.flds, c.due, c.queue, c.ivl, c.factor, "
-                "c.reps, c.lapses, c.odid, c.odue FROM notes n JOIN "
-                "cards c ON n.id = c.nid WHERE c.did = ? AND "
-                "c.queue >= 0;",
-                -1, &st, NULL) == SQLITE_OK) {
+  if (sk_sqlite3_prepare_v2(
+          db,
+          "SELECT c.id, n.flds, c.due, c.queue, c.ivl, c.factor, "
+          "c.reps, c.lapses, c.odid, c.odue FROM notes n JOIN "
+          "cards c ON n.id = c.nid WHERE c.did = ? AND "
+          "c.queue >= 0;",
+          -1, &st, NULL) == SQLITE_OK) {
     sk_sqlite3_bind_int64(st, 1, deck_id);
     while (sk_sqlite3_step(st) == SQLITE_ROW) {
       int queue = (int)sk_sqlite3_column_int64(st, 3);
       long long odid = (long long)sk_sqlite3_column_int64(st, 8);
       long long odue = (long long)sk_sqlite3_column_int64(st, 9);
-      long long due = odid != 0 ? odue : (long long)sk_sqlite3_column_int64(st, 2);
+      long long due =
+          odid != 0 ? odue : (long long)sk_sqlite3_column_int64(st, 2);
       long long ts = due_to_ts(now, queue, due);
       if (ts > now)
         continue;
@@ -857,6 +861,7 @@ static int measure_main_text(int max_w, int line_h, int fs, bool cloze_answer,
                                 .count = g_cloze_seg_count, .y = 0,
                                 .max_width = max_w, .line_height = line_h,
                                 .font_size = fs, .measure_only = true);
+
   int height = sk_text_draw_wrapped(.text = g_qtext, .y = 0, .max_width = max_w,
                                     .line_height = line_h, .font_size = fs,
                                     .measure_only = true);
@@ -900,10 +905,11 @@ static void grade_card(int grade, double elapsed_ms) {
   int lapses = c->lapses;
   int queue = c->queue;
   sqlite3_stmt *cur = NULL;
-  if (sk_sqlite3_prepare_v2(db,
-                "SELECT ivl, factor, reps, lapses, queue, odid FROM "
-                "cards WHERE id = ?;",
-                -1, &cur, NULL) == SQLITE_OK) {
+  if (sk_sqlite3_prepare_v2(
+          db,
+          "SELECT ivl, factor, reps, lapses, queue, odid FROM "
+          "cards WHERE id = ?;",
+          -1, &cur, NULL) == SQLITE_OK) {
     sk_sqlite3_bind_int64(cur, 1, c->id);
     if (sk_sqlite3_step(cur) == SQLITE_ROW) {
       ivl = (long long)sk_sqlite3_column_int64(cur, 0);
@@ -976,7 +982,8 @@ static void grade_card(int grade, double elapsed_ms) {
   }
 
   if (sk_sqlite3_exec(db, "BEGIN IMMEDIATE;", NULL, NULL, NULL) != SQLITE_OK) {
-    fprintf(stderr, "anki: cannot begin transaction: %s\n", sk_sqlite3_errmsg(db));
+    fprintf(stderr, "anki: cannot begin transaction: %s\n",
+            sk_sqlite3_errmsg(db));
     sk_sqlite3_close(db);
     return;
   }
@@ -1013,11 +1020,12 @@ static void grade_card(int grade, double elapsed_ms) {
   if (ms > 86400000)
     ms = 86400000;
   st = NULL;
-  if (ok && sk_sqlite3_prepare_v2(db,
-                      "INSERT INTO revlog (id, cid, usn, ease, ivl, "
-                      "lastIvl, factor, time, type) VALUES "
-                      "(?,?,?,?,?,?,?,?,?);",
-                      -1, &st, NULL) == SQLITE_OK) {
+  if (ok &&
+      sk_sqlite3_prepare_v2(db,
+                            "INSERT INTO revlog (id, cid, usn, ease, ivl, "
+                            "lastIvl, factor, time, type) VALUES "
+                            "(?,?,?,?,?,?,?,?,?);",
+                            -1, &st, NULL) == SQLITE_OK) {
     sk_sqlite3_bind_int64(st, 1, rid);
     sk_sqlite3_bind_int64(st, 2, c->id);
     sk_sqlite3_bind_int64(st, 3, -1);
@@ -1034,14 +1042,15 @@ static void grade_card(int grade, double elapsed_ms) {
     fprintf(stderr, "anki: revlog insert failed: %s\n", sk_sqlite3_errmsg(db));
 
   st = NULL;
-  if (ok &&
-      sk_sqlite3_prepare_v2(db, "UPDATE col SET mod=?;", -1, &st, NULL) == SQLITE_OK) {
+  if (ok && sk_sqlite3_prepare_v2(db, "UPDATE col SET mod=?;", -1, &st, NULL) ==
+                SQLITE_OK) {
     sk_sqlite3_bind_int64(st, 1, now);
     ok = sk_sqlite3_step(st) == SQLITE_DONE;
     sk_sqlite3_finalize(st);
   }
   if (!ok)
-    fprintf(stderr, "anki: collection update failed: %s\n", sk_sqlite3_errmsg(db));
+    fprintf(stderr, "anki: collection update failed: %s\n",
+            sk_sqlite3_errmsg(db));
 
   if (!ok || sk_sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL) != SQLITE_OK) {
     sk_sqlite3_exec(db, "ROLLBACK;", NULL, NULL, NULL);
@@ -1108,7 +1117,46 @@ static void next_card(void) {
   drain_grade_keys();
 }
 
+static void copy_main_text(void) {
+  if (g_view != ANKI_VIEW_CARD || !g_cards || g_card_pos < 0 ||
+      g_card_pos >= g_card_count)
+    return;
+
+  const AnkiCard *card = &g_cards[g_card_pos];
+  char buf[ANKI_TEXT_CAP];
+  buf[0] = '\0';
+
+  if (g_side == ANKI_SIDE_QUESTION) {
+    snprintf(buf, sizeof(buf), "%s", g_qtext);
+  } else if (card->cloze && g_cloze_seg_count > 0) {
+    size_t o = 0;
+    for (int i = 0; i < g_cloze_seg_count && o + 1 < sizeof(buf); i++) {
+      const char *seg = g_cloze_segs[i].text;
+      if (!seg)
+        continue;
+      size_t slen = strlen(seg);
+      if (o + slen >= sizeof(buf))
+        slen = sizeof(buf) - 1 - o;
+      memcpy(buf + o, seg, slen);
+      o += slen;
+    }
+    buf[o] = '\0';
+  } else if (g_atext[0]) {
+    snprintf(buf, sizeof(buf), "%s", g_atext);
+  } else {
+    snprintf(buf, sizeof(buf), "%s", g_abody);
+  }
+
+  if (buf[0]) {
+    sk_clipboard_copy(buf); 
+    sk_message(.message = "Copied", .slot = BOTTOM_CENTER);
+  }
+}
+
 static void handle_grade_keys(void) {
+  if (sk_key_pressed(SK_KEY_C)) {
+      copy_main_text();
+  }
   if (g_view != ANKI_VIEW_CARD || g_card_pos >= g_card_count)
     return;
   if (g_side == ANKI_SIDE_QUESTION) {
@@ -1339,7 +1387,7 @@ static void anki_info_render(PromptState *state) {
     if (want_w > panel_w)
       panel_w = want_w;
   }
-  sk_rect_draw(.x = x - 5, .y = y - 5, .w = panel_w,
+  sk_rect_draw(.x = x - 5, .y = y + 5, .w = panel_w,
                .h = 270 + (g_big_mode ? 180 : 0), .filled = true,
                .color = sk_color_lerp(COLOR_BG, SK_BLACK, 0.6f), .radius = 6);
   sk_text_draw(.text = "Today:", .x = x, .y = y, .font_size = title_fs,
@@ -1361,7 +1409,6 @@ static void anki_go_to_decks(PromptState *state) {
   free_cards();
   load_decks();
   g_view = ANKI_VIEW_DECKS;
-  g_focus_mode = false;
   sk_focus_clear();
   drain_grade_keys();
   memset(state->eb->filter, 0, sizeof(state->eb->filter));
@@ -1397,7 +1444,6 @@ static void anki_render(PromptState *state) {
   int btn_font = FontSize + (g_big_mode ? 8 : 0);
   handle_grade_keys();
 
-
   if (sk_key_pressed(SK_KEY_F)) {
     if (sk_key_shift_down()) {
       anki_toggle_big_mode();
@@ -1412,6 +1458,7 @@ static void anki_render(PromptState *state) {
                     .font_size = btn_font);
     anki_info_render(state);
     if (sk_button_clicked("decks") || sk_key_pressed(SK_KEY_D)) {
+      g_focus_mode = false;
       anki_go_to_decks(state);
       return;
     }
@@ -1426,6 +1473,7 @@ static void anki_render(PromptState *state) {
       return;
     }
     if (sk_key_pressed(SK_KEY_D)) {
+      g_focus_mode = false;
       anki_go_to_decks(state);
       return;
     }
@@ -1440,6 +1488,7 @@ static void anki_render(PromptState *state) {
     bool decks_clicked = sk_button_clicked("decks");
     bool info_clicked = sk_button_clicked("info");
     if (decks_clicked) {
+      g_focus_mode = false;
       anki_go_to_decks(state);
       return;
     }
@@ -1500,7 +1549,7 @@ static void anki_render(PromptState *state) {
     sk_text_draw_wrapped(.segments = g_cloze_segs, .count = g_cloze_seg_count,
                          .x = side_margin, .y = body_y, .max_width = max_w,
                          .line_height = main_fs, .font_size = main_fs,
-                         .color = COLOR_TEXT, .align = "LEFT");
+                         .align = "LEFT");
   } else {
     int next_y =
         sk_text_draw_wrapped(.text = g_qtext, .x = side_margin, .y = body_y,
@@ -1587,7 +1636,6 @@ static bool anki_enter(PromptState *state) {
   const char *sel = state->lb->selected_text;
   load_cards(sel);
   g_view = ANKI_VIEW_CARD;
-  g_focus_mode = false;
   g_card_pos = 0;
   if (g_card_count == 0) {
     sk_message(.message = "No due cards in this deck.", .slot = TOP_CENTER,
@@ -1646,7 +1694,7 @@ SKALD_FEATURE_SHUTDOWN {
 SKALD_FEATURE_INIT {
   SkSettingsEntry *anki =
       sk_settings_entry_add_spec(.name = "Anki", .icon = "/anki.png",
-                            .desc = "Configure Anki Settings");
+                                 .desc = "Configure Anki Settings");
 
   sk_settings_entry_add_checkbox(
       anki, .key = "anki.open_fullscreened", .title = "Open Fullscreened",

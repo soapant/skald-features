@@ -1,7 +1,6 @@
 #include "core/skapi.h"
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <stdbool.h>
 #include <dirent.h>
 
@@ -92,10 +91,11 @@ static void show_bookmarks(void) {
     return;
   }
   sqlite3_stmt *stmt = NULL;
-  if (sk_sqlite3_prepare_v2(db,
-                           "SELECT p.title, p.url FROM moz_bookmarks b JOIN "
-                           "moz_places p ON b.fk=p.id WHERE b.type=1 LIMIT 20;",
-                           -1, &stmt, NULL) == SQLITE_OK) {
+  if (sk_sqlite3_prepare_v2(
+          db,
+          "SELECT p.title, p.url FROM moz_bookmarks b JOIN "
+          "moz_places p ON b.fk=p.id WHERE b.type=1 LIMIT 20;",
+          -1, &stmt, NULL) == SQLITE_OK) {
     pos += snprintf(buf + pos, sizeof(buf) - pos, "LibreWolf bookmarks:\\n");
     while (sk_sqlite3_step(stmt) == SQLITE_ROW && pos < sizeof(buf) - 256) {
       const unsigned char *title = sk_sqlite3_column_text(stmt, 0);

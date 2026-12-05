@@ -474,7 +474,8 @@ SKALD_FEATURE_INIT {
 
   SkSettingsEntry *entry =
       sk_settings_entry_add_spec(.name = "Widgets", .icon = "/widgets.png",
-                            .desc = "Desktop widget refresh and appearance.");
+                                 .desc =
+                                     "Desktop widget refresh and appearance.");
   SkSettingsEditboxField fps_field = {.name = "fps",
                                       .label = "FPS:",
                                       .key = "Widgets.FPS",

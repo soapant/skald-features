@@ -540,7 +540,7 @@ SKALD_FEATURE_INIT {
 
   SkSettingsEntry *macro =
       sk_settings_entry_add_spec(.name = "Macro", .icon = "/save.png",
-                            .desc = "Configure Macro Settings");
+                                 .desc = "Configure Macro Settings");
 
   sk_settings_entry_add_checkbox(macro, .key = MACRO_INFINITE_PLAYBACK_KEY,
                                  .title = "Infinite Playback",

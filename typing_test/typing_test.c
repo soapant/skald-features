@@ -1373,6 +1373,12 @@ static void typing_test_render(PromptState *state) {
     positions = (SkPos *)malloc(sizeof(SkPos) * (size_t)(text_len + 1));
   }
 
+  if (draw_cursor && typing_test_position < text_len) {
+    sk_rect_draw(.x = positions[typing_test_position].x + margin + 2,
+                 .y = positions[typing_test_position].y + base / 4 + 2,
+                 .w = body / 2, .h = body + 4, .filled = true);
+  }
+
   if (positions) {
     memset(positions, 0, sizeof(SkPos) * (size_t)(text_len + 1));
     typing_test_measure_lines(positions, text_len, text, text_y, W - margin * 2,
@@ -1392,12 +1398,6 @@ static void typing_test_render(PromptState *state) {
                    .font_size = body, .align = "Left", .text = single,
                    .color = col);
     }
-  }
-  if (draw_cursor && typing_test_position < text_len) {
-    sk_rect_draw(.x = positions[typing_test_position].x + margin + 2,
-                 .y = positions[typing_test_position].y + base / 4 + 2,
-                 .w = body / 2, .h = body + 4, .filled = true,
-                 .transparent = true);
   }
 
   if (typing_test_position == text_len && text_len > 0) {
@@ -1456,7 +1456,7 @@ SKALD_FEATURE_INIT {
 
   SkSettingsEntry *entry =
       sk_settings_entry_add_spec(.name = "Typing Test", .icon = "/keyboard.png",
-                            .desc = "Typing test length and scoring.");
+                                 .desc = "Typing test length and scoring.");
   SkSettingsEditboxField field = {.name = "word_count",
                                   .label = "Words:",
                                   .key = "TypingTest.WordCount",

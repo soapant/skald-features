@@ -242,9 +242,8 @@ static void browser_scan(void) {
   if (strcmp(parent, browser_dir) != 0)
     browser_add("..", parent, true);
 
-  SkListOfFiles files =
-      sk_dir_scan(.dir_path = browser_dir, .max_depth = 2,
-                  .strip_extension = false);
+  SkListOfFiles files = sk_dir_scan(.dir_path = browser_dir, .max_depth = 2,
+                                    .strip_extension = false);
   size_t dir_len = strlen(browser_dir);
   for (size_t i = 0; i < files.count; i++) {
     const char *full = files.files[i].path;
@@ -266,7 +265,8 @@ static void browser_scan(void) {
   }
   sk_file_list_free(&files);
   if (browser_count > 1)
-    qsort(browser_entries, browser_count, sizeof(*browser_entries), browser_cmp);
+    qsort(browser_entries, browser_count, sizeof(*browser_entries),
+          browser_cmp);
 }
 
 static BrowserEntry *browser_find(const char *name) {
@@ -460,14 +460,15 @@ static void editor_render(PromptState *state) {
   int line = 1, col = 1;
   editor_cursor_pos(&ed, &line, &col);
   char status[512];
-  snprintf(status, sizeof(status),
-           "Ctrl+O Open   Ctrl+S Save   Ctrl+Shift+S Save As   |   Ln %d, Col %d",
-           line, col);
+  snprintf(
+      status, sizeof(status),
+      "Ctrl+O Open   Ctrl+S Save   Ctrl+Shift+S Save As   |   Ln %d, Col %d",
+      line, col);
   int bottom = state->height - status_h;
   sk_line_draw(.x1 = 0, .y1 = bottom, .x2 = state->width, .y2 = bottom,
                .color = COLOR_BORDER);
-  sk_text_draw(.text = status, .x = 12, .y = bottom,
-               .font_size = FontSize - 2, .color = RGB(166, 227, 161));
+  sk_text_draw(.text = status, .x = 12, .y = bottom, .font_size = FontSize - 2,
+               .color = RGB(166, 227, 161));
 }
 
 static void editor_close(void) {

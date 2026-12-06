@@ -23,14 +23,14 @@ static pk_proc pk[PK_MAX];
 static int pk_count = 0;
 
 static int pk_sort_mode(void) {
-  int mode = sk_config_setting_get_int("ProcessKiller.DefaultSort");
+  int mode = sk_config_setting_get_int("processkiller.defaultsort");
   if (mode < 0 || mode >= PK_SORT_MODES)
     mode = 0;
   return mode;
 }
 
 static int pk_refresh_ms(void) {
-  int ms = sk_config_setting_get_int("ProcessKiller.RefreshMs");
+  int ms = sk_config_setting_get_int("processkiller.refreshms");
   return ms < 100 ? 100 : ms;
 }
 
@@ -334,7 +334,7 @@ static void pk_collect_and_sort(void) {
 
 static void pk_cycle_sort(void) {
   int mode = (pk_sort_mode() + 1) % PK_SORT_MODES;
-  sk_config_setting_set_int("ProcessKiller.DefaultSort", mode);
+  sk_config_setting_set_int("processkiller.defaultsort", mode);
   pk_collect_and_sort();
 }
 
@@ -441,7 +441,6 @@ static void pk_render_callback(PromptState *state) {
 }
 
 static void trigger_process_killer(void) {
-  pk_collect_and_sort();
   sk_prompt(.title = "ProcessKiller", .refresh = pk_refresh_callback,
             .enter = pk_enter_callback, .render = pk_render_callback);
 }
@@ -457,7 +456,7 @@ static void pk_sort_select(const char *option, int index) {
   (void)option;
   if (index < 0 || index >= PK_SORT_MODES)
     return;
-  sk_config_setting_set_int("ProcessKiller.DefaultSort", index);
+  sk_config_setting_set_int("processkiller.defaultsort", index);
 }
 
 SKALD_FEATURE_INIT {
@@ -467,12 +466,14 @@ SKALD_FEATURE_INIT {
   SkSettingsEntry *entry =
       sk_settings_entry_add_spec(.name = "Process Killer", .icon = "/skull.png",
                                  .desc = "Process list refresh and sorting.");
+
   SkSettingsEditboxField field = {.name = "refresh_ms",
                                   .label = "ms:",
-                                  .key = "ProcessKiller.RefreshMs",
+                                  .key = "processkiller.refreshms",
                                   .default_value = "1000",
                                   .type = SK_SETTINGS_EDITBOX_INT,
                                   .min_value = 10.0f};
+
   sk_settings_entry_add_editbox(entry, .title = "Refresh Interval",
                                 .sub = "How often the process list updates.",
                                 .fields = &field, .field_count = 1);

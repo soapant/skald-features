@@ -455,14 +455,19 @@ static bool anki_group(const char *src, size_t len, size_t i, size_t *start,
                        size_t *end) {
   if (i >= len || src[i] != '{')
     return false;
-  size_t j = i + 1;
-  while (j < len && src[j] != '}')
-    j++;
-  if (j >= len)
-    return false;
-  *start = i + 1;
-  *end = j;
-  return true;
+  int depth = 1;
+  for (size_t j = i + 1; j < len; j++) {
+    if (src[j] == '{') {
+      depth++;
+    } else if (src[j] == '}') {
+      if (--depth == 0) {
+        *start = i + 1;
+        *end = j;
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 static bool anki_latex_symbol(const char *cmd, size_t len, const char **out) {
@@ -562,9 +567,19 @@ static bool anki_latex_symbol(const char *cmd, size_t len, const char **out) {
   return false;
 }
 
-static void clean_copy(const char *src, char *out, size_t cap, size_t *o,
-                       int cloze_mode) {
-  size_t len = strlen(src);
+static void clean_copy_n(const char *src, size_t len, char *out, size_t cap,
+                         size_t *o, int cloze_mode, int depth);
+
+static void clean_group(const char *src, size_t start, size_t end, char *out,
+                        size_t cap, size_t *o, int cloze_mode, int depth) {
+  if (depth < 8)
+    clean_copy_n(src + start, end - start, out, cap, o, cloze_mode, depth + 1);
+  else
+    anki_emit(src + start, end - start, out, o, cap);
+}
+
+static void clean_copy_n(const char *src, size_t len, char *out, size_t cap,
+                         size_t *o, int cloze_mode, int depth) {
   for (size_t i = 0; i < len && *o + 1 < cap;) {
     if (cloze_mode && i + 1 < len && src[i] == '{' && src[i + 1] == '{') {
       size_t j = i + 2;
@@ -618,7 +633,7 @@ static void clean_copy(const char *src, char *out, size_t cap, size_t *o,
       if (anki_group(src, len, i + 1, &start, &end)) {
         if (*o + 1 < cap)
           out[(*o)++] = src[i];
-        anki_emit(src + start, end - start, out, o, cap);
+        clean_group(src, start, end, out, cap, o, cloze_mode, depth);
         i = end + 1;
         continue;
       }
@@ -663,10 +678,10 @@ static void clean_copy(const char *src, char *out, size_t cap, size_t *o,
             size_t start2 = 0, end2 = 0;
             size_t next = end + 1;
             if (anki_group(src, len, next, &start2, &end2)) {
-              anki_emit(src + start, end - start, out, o, cap);
+              clean_group(src, start, end, out, cap, o, cloze_mode, depth);
               if (*o + 1 < cap)
                 out[(*o)++] = '/';
-              anki_emit(src + start2, end2 - start2, out, o, cap);
+              clean_group(src, start2, end2, out, cap, o, cloze_mode, depth);
               i = end2 + 1;
               continue;
             }
@@ -675,7 +690,7 @@ static void clean_copy(const char *src, char *out, size_t cap, size_t *o,
         if (clen == 4 && strncmp(name, "sqrt", 4) == 0) {
           if (anki_group(src, len, j, &start, &end)) {
             anki_emit("√", 4, out, o, cap);
-            anki_emit(src + start, end - start, out, o, cap);
+            clean_group(src, start, end, out, cap, o, cloze_mode, depth);
             i = end + 1;
             continue;
           }
@@ -688,7 +703,7 @@ static void clean_copy(const char *src, char *out, size_t cap, size_t *o,
             clen == 12 && strncmp(name, "operatorname", 12) == 0 ||
             clen == 10 && strncmp(name, "textnormal", 10) == 0) {
           if (anki_group(src, len, j, &start, &end)) {
-            anki_emit(src + start, end - start, out, o, cap);
+            clean_group(src, start, end, out, cap, o, cloze_mode, depth);
             i = end + 1;
             continue;
           }
@@ -712,6 +727,11 @@ static void clean_copy(const char *src, char *out, size_t cap, size_t *o,
     out[(*o)++] = src[i++];
   }
   out[*o] = '\0';
+}
+
+static void clean_copy(const char *src, char *out, size_t cap, size_t *o,
+                       int cloze_mode) {
+  clean_copy_n(src, strlen(src), out, cap, o, cloze_mode, 0);
 }
 
 static void build_text(const AnkiCard *card, bool answer, char *out,
@@ -1148,14 +1168,14 @@ static void copy_main_text(void) {
   }
 
   if (buf[0]) {
-    sk_clipboard_copy(buf); 
+    sk_clipboard_copy(buf);
     sk_message(.message = "Copied", .slot = BOTTOM_CENTER);
   }
 }
 
 static void handle_grade_keys(void) {
   if (sk_key_pressed(SK_KEY_C)) {
-      copy_main_text();
+    copy_main_text();
   }
   if (g_view != ANKI_VIEW_CARD || g_card_pos >= g_card_count)
     return;

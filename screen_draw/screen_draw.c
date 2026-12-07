@@ -1,8 +1,10 @@
 #include "core/skapi.h"
+#include <math.h>
 #include <stdlib.h>
 
 #define MAX_POINTS 16384 * 4
 #define MAX_STROKES 512
+#define MAX_ARROWS 256
 
 #define OPTIONS_W 300
 #define OPTIONS_H 40
@@ -15,6 +17,21 @@ typedef struct {
   int radius;
   ColorRef color;
 } Stroke;
+
+typedef struct {
+  int x0, y0, x1, y1;
+  int radius;
+  ColorRef color;
+} Arrow;
+
+typedef struct {
+  int bx, by, px, py;
+} ArrowHead;
+
+static Arrow arrows[MAX_ARROWS];
+static int arrow_count;
+static bool arrow_dragging;
+static int arrow_start_x, arrow_start_y, arrow_cur_x, arrow_cur_y;
 
 typedef enum {
   STATE_PEN,
@@ -130,15 +147,68 @@ static void rect_commit(void) {
   stroke_add_point(x, y);
 }
 
+static bool arrow_head(int x0, int y0, int x1, int y1, int rad, ArrowHead *out) {
+  double dx = (double)(x1 - x0);
+  double dy = (double)(y1 - y0);
+  double len = sqrt(dx * dx + dy * dy);
+  if (len < 2.0 || !out)
+    return false;
+  double ux = dx / len;
+  double uy = dy / len;
+  int head = rad * 4 + 8;
+  if ((double)head > len)
+    head = (int)len;
+  if (head < 6)
+    head = 6;
+  int half = head / 2;
+  out->bx = x1 - (int)(ux * head);
+  out->by = y1 - (int)(uy * head);
+  out->px = (int)(-uy * half);
+  out->py = (int)(ux * half);
+  return true;
+}
+
+static void arrow_draw(const Arrow *a) {
+  ArrowHead h;
+  if (!a || !arrow_head(a->x0, a->y0, a->x1, a->y1, a->radius, &h))
+    return;
+  float thickness = (float)(a->radius * 2);
+  sk_line_draw(.x1 = a->x0, .y1 = a->y0, .x2 = h.bx, .y2 = h.by,
+               .color = a->color, .thickness = thickness);
+  sk_triangle_draw(.x1 = a->x1, .y1 = a->y1, .x2 = h.bx + h.px,
+                   .y2 = h.by + h.py, .x3 = h.bx - h.px, .y3 = h.by - h.py,
+                   .color = a->color, .filled = true);
+}
+
+static void arrow_commit(void) {
+  if (arrow_count >= MAX_ARROWS)
+    return;
+  if (arrow_start_x == arrow_cur_x && arrow_start_y == arrow_cur_y)
+    return;
+  Arrow *a = &arrows[arrow_count++];
+  a->x0 = arrow_start_x;
+  a->y0 = arrow_start_y;
+  a->x1 = arrow_cur_x;
+  a->y1 = arrow_cur_y;
+  a->radius = radius;
+  a->color = SK_RED;
+}
+
 static void clear_drawing(void) {
   point_count = 0;
   stroke_count = 0;
+  arrow_count = 0;
   drawing = false;
   rect_dragging = false;
   rect_start_x = 0;
   rect_start_y = 0;
   rect_cur_x = 0;
   rect_cur_y = 0;
+  arrow_dragging = false;
+  arrow_start_x = 0;
+  arrow_start_y = 0;
+  arrow_cur_x = 0;
+  arrow_cur_y = 0;
   last_x = -99999;
   last_y = -99999;
 }
@@ -220,7 +290,21 @@ static void render(SkWidgetState *state) {
               break;
           }
           case STATE_ARROW: {
-              printf("arrow not impled \n");
+              if (me.down && !arrow_dragging) {
+                  arrow_dragging = true;
+                  arrow_start_x = x;
+                  arrow_start_y = y;
+                  arrow_cur_x = x;
+                  arrow_cur_y = y;
+              } else if (me.down) {
+                  arrow_cur_x = x;
+                  arrow_cur_y = y;
+              } else if (arrow_dragging) {
+                  arrow_cur_x = x;
+                  arrow_cur_y = y;
+                  arrow_dragging = false;
+                  arrow_commit();
+              }
               break;
           }
       }
@@ -236,6 +320,10 @@ static void render(SkWidgetState *state) {
   if (rect_dragging) {
     rect_cur_x = x;
     rect_cur_y = y;
+  }
+  if (arrow_dragging) {
+    arrow_cur_x = x;
+    arrow_cur_y = y;
   }
 
   for (int i = 0; i < stroke_count; i++) {
@@ -256,6 +344,19 @@ static void render(SkWidgetState *state) {
       sk_rect_draw(.x = rx + radius, .y = ry + radius, .w = pw, .h = ph,
                    .color = SK_RED, .filled = false, .border = false,
                    .thickness = radius * 2);
+  }
+
+  for (int i = 0; i < arrow_count; i++)
+    arrow_draw(&arrows[i]);
+
+  if (arrow_dragging) {
+    Arrow preview = {.x0 = arrow_start_x,
+                     .y0 = arrow_start_y,
+                     .x1 = arrow_cur_x,
+                     .y1 = arrow_cur_y,
+                     .radius = radius,
+                     .color = SK_RED};
+    arrow_draw(&preview);
   }
 }
 

@@ -1535,7 +1535,7 @@ static void anki_render(PromptState *state) {
       if (d) {
         char count[64];
         snprintf(count, sizeof(count), "%d due", d->due);
-        sk_text_draw(.text = count, .x = state->width - 16, .y = ctx.y,
+        sk_text_draw(.text = count, .x = state->width - 16, .y = ctx.y + 4 + (g_big_mode ? 6 : 0),
                      .font_size = 23 + (g_big_mode ? 10 : 0), .align = "RIGHT",
                      .color = ANKI_SUB_COLOR);
       }
@@ -1705,6 +1705,19 @@ static void open_anki(void) {
             .enter = anki_enter, .on_close = anki_on_close);
 }
 
+static void toggle_anki(void) {
+  if (g_side == ANKI_SIDE_QUESTION) {
+    reveal_card();
+    sk_refresh_request();
+    return;
+  }
+  double elapsed = sk_timer_elapsed(g_answer_timer);
+  grade_card(3, elapsed);
+  g_card_pos++;
+  next_card();
+  sk_refresh_request();
+}
+
 SKALD_FEATURE_SHUTDOWN {
   stats_save();
   free_cards();
@@ -1725,7 +1738,7 @@ SKALD_FEATURE_INIT {
       .sub = "Makes anki always open in hidden mode with no buttons shown");
 
   stats_load();
-  sk_hotkey_register(.hotkey = "Alt+N", .cb = open_anki);
+  sk_hotkey_register(.hotkey = "Shift+Alt+E", .cb = toggle_anki,.blacklist={"Fornite","Zen"});
   sk_feature_add(.display_name = "Anki", .on_action = open_anki,
                  .icon = "/anki.png");
 }

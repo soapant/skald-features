@@ -443,8 +443,38 @@ static void cloze_append(const char *inner, size_t n, bool answer, char *out,
   }
 }
 
+static bool anki_prev_is(const char *out, size_t o, const char *ch) {
+  size_t n = strlen(ch);
+  return o >= n && memcmp(out + o - n, ch, n) == 0;
+}
+
 static void anki_emit(const char *s, size_t n, char *out, size_t *o,
                       size_t cap) {
+  if (n == 0 || !s || !*s)
+    return;
+  bool is_norm = (n == strlen("‖") && memcmp(s, "‖", n) == 0);
+  bool is_bar = is_norm || (n == 1 && s[0] == '|');
+  if (is_bar) {
+    size_t p = *o;
+    while (p > 0 && out[p - 1] == ' ')
+      p--;
+    bool prev_norm = anki_prev_is(out, p, "‖");
+    bool prev_bar = prev_norm || (p > 0 && out[p - 1] == '|');
+    if (prev_bar) {
+      if (is_norm && !prev_norm && p > 0 && out[p - 1] == '|') {
+        out[p - 1] = '\0';
+        *o = p - 1;
+        /* fall through to emit norm */
+      } else {
+        *o = p;
+        return;
+      }
+    } else {
+      *o = p;
+    }
+  }
+  if (*s == ' ' && *o > 0 && out[*o - 1] == ' ')
+    return;
   while (n > 0 && *o + 1 < cap && *s) {
     out[(*o)++] = *s++;
     n--;
@@ -551,6 +581,8 @@ static bool anki_latex_symbol(const char *cmd, size_t len, const char **out) {
       {"parallel", "∥"},
       {"lVert", "‖"},
       {"rVert", "‖"},
+      {"Vert", "‖"},
+      {"vert", "|"},
       {"lvert", "|"},
       {"rvert", "|"},
       {"langle", "⟨"},
@@ -559,6 +591,11 @@ static bool anki_latex_symbol(const char *cmd, size_t len, const char **out) {
       {"rfloor", "⌋"},
       {"lceil", "⌈"},
       {"rceil", "⌉"},
+      {"mid", "|"},
+      {"cdots", "⋯"},
+      {"ldots", "…"},
+      {"dots", "…"},
+      {"times", "×"},
       {"deg", "°"},
       {"pow", "^"},
       {"hat", "^"},
@@ -730,7 +767,14 @@ static void clean_copy_n(const char *src, size_t len, char *out, size_t cap,
           }
           if (anki_group(src, len, j, &start, &end)) {
             anki_emit("√", strlen("√"), out, o, cap);
-            bool paren = (end - start) > 1;
+            bool paren = false;
+            for (size_t k = start; k < end; k++) {
+              if (src[k] == '+' || src[k] == '-' || src[k] == '/' ||
+                  src[k] == '*' || src[k] == '=' || src[k] == ' ') {
+                paren = true;
+                break;
+              }
+            }
             if (paren && *o + 1 < cap)
               out[(*o)++] = '(';
             clean_group(src, start, end, out, cap, o, cloze_mode, depth);
@@ -787,6 +831,37 @@ static void clean_copy_n(const char *src, size_t len, char *out, size_t cap,
             else
               anki_emit(&delim, 1, out, o, cap);
             j += 2;
+          } else if (j < len && src[j] == '\\' && j + 1 < len &&
+                     isalpha((unsigned char)src[j + 1])) {
+            size_t k = j + 1;
+            while (k < len && isalpha((unsigned char)src[k]))
+              k++;
+            size_t dlen = k - (j + 1);
+            const char *dname = src + j + 1;
+            const char *dval = NULL;
+            if ((dlen == 5 && strncmp(dname, "lVert", 5) == 0) ||
+                (dlen == 5 && strncmp(dname, "rVert", 5) == 0) ||
+                (dlen == 4 && strncmp(dname, "Vert", 4) == 0))
+              dval = "‖";
+            else if ((dlen == 5 && strncmp(dname, "lvert", 5) == 0) ||
+                     (dlen == 5 && strncmp(dname, "rvert", 5) == 0) ||
+                     (dlen == 4 && strncmp(dname, "vert", 4) == 0))
+              dval = "|";
+            else if ((dlen == 6 && strncmp(dname, "langle", 6) == 0))
+              dval = "⟨";
+            else if ((dlen == 6 && strncmp(dname, "rangle", 6) == 0))
+              dval = "⟩";
+            else if (dlen == 6 && strncmp(dname, "lfloor", 6) == 0)
+              dval = "⌊";
+            else if (dlen == 6 && strncmp(dname, "rfloor", 6) == 0)
+              dval = "⌋";
+            else if (dlen == 5 && strncmp(dname, "lceil", 5) == 0)
+              dval = "⌈";
+            else if (dlen == 5 && strncmp(dname, "rceil", 5) == 0)
+              dval = "⌉";
+            if (dval)
+              anki_emit(dval, strlen(dval), out, o, cap);
+            j = k;
           }
           i = j;
           continue;
@@ -805,6 +880,11 @@ static void clean_copy_n(const char *src, size_t len, char *out, size_t cap,
         i = j;
         continue;
       }
+    }
+    if (src[i] == '|') {
+      anki_emit("|", 1, out, o, cap);
+      i++;
+      continue;
     }
     out[(*o)++] = src[i++];
   }

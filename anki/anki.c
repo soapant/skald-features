@@ -549,6 +549,16 @@ static bool anki_latex_symbol(const char *cmd, size_t len, const char **out) {
       {"angle", "∠"},
       {"perp", "⊥"},
       {"parallel", "∥"},
+      {"lVert", "‖"},
+      {"rVert", "‖"},
+      {"lvert", "|"},
+      {"rvert", "|"},
+      {"langle", "⟨"},
+      {"rangle", "⟩"},
+      {"lfloor", "⌊"},
+      {"rfloor", "⌋"},
+      {"lceil", "⌈"},
+      {"rceil", "⌉"},
       {"deg", "°"},
       {"pow", "^"},
       {"hat", "^"},
@@ -628,14 +638,25 @@ static void clean_copy_n(const char *src, size_t len, char *out, size_t cap,
       i++;
       continue;
     }
-    if ((src[i] == '^' || src[i] == '_') && i + 1 < len && src[i + 1] == '{') {
-      size_t start = 0, end = 0;
-      if (anki_group(src, len, i + 1, &start, &end)) {
-        if (*o + 1 < cap)
-          out[(*o)++] = src[i];
-        clean_group(src, start, end, out, cap, o, cloze_mode, depth);
-        i = end + 1;
-        continue;
+    if ((src[i] == '^' || src[i] == '_') && i + 1 < len) {
+      if (src[i + 1] == '{') {
+        size_t start = 0, end = 0;
+        if (anki_group(src, len, i + 1, &start, &end)) {
+          if (*o + 1 < cap)
+            out[(*o)++] = src[i];
+          clean_group(src, start, end, out, cap, o, cloze_mode, depth);
+          i = end + 1;
+          continue;
+        }
+      } else {
+        unsigned char nc = (unsigned char)src[i + 1];
+        if (isalnum(nc) || nc == '+' || nc == '-' || nc == '(' || nc == ')') {
+          if (*o + 1 < cap)
+            out[(*o)++] = src[i];
+          out[(*o)++] = src[i + 1];
+          i += 2;
+          continue;
+        }
       }
     }
     if (src[i] == '\\' && i + 1 < len) {
@@ -653,6 +674,18 @@ static void clean_copy_n(const char *src, size_t len, char *out, size_t cap,
       if (c == ',' || c == ';' || c == '!' || c == ' ') {
         if (*o + 1 < cap)
           out[(*o)++] = ' ';
+        i += 2;
+        continue;
+      }
+      if (c == '|') {
+        anki_emit("‖", strlen("‖"), out, o, cap);
+        i += 2;
+        continue;
+      }
+      if (c == '{' || c == '}' || c == '%' || c == '_' ||
+          c == '&' || c == '#' || c == '$') {
+        if (*o + 1 < cap)
+          out[(*o)++] = c;
         i += 2;
         continue;
       }
@@ -688,9 +721,21 @@ static void clean_copy_n(const char *src, size_t len, char *out, size_t cap,
           }
         }
         if (clen == 4 && strncmp(name, "sqrt", 4) == 0) {
+          if (j < len && src[j] == '[') {
+            size_t k = j + 1;
+            while (k < len && src[k] != ']')
+              k++;
+            if (k < len)
+              j = k + 1;
+          }
           if (anki_group(src, len, j, &start, &end)) {
-            anki_emit("√", 4, out, o, cap);
+            anki_emit("√", strlen("√"), out, o, cap);
+            bool paren = (end - start) > 1;
+            if (paren && *o + 1 < cap)
+              out[(*o)++] = '(';
             clean_group(src, start, end, out, cap, o, cloze_mode, depth);
+            if (paren && *o + 1 < cap)
+              out[(*o)++] = ')';
             i = end + 1;
             continue;
           }
@@ -708,18 +753,55 @@ static void clean_copy_n(const char *src, size_t len, char *out, size_t cap,
             continue;
           }
         }
+        if (clen == 3 && strncmp(name, "vec", 3) == 0 ||
+            clen == 3 && strncmp(name, "hat", 3) == 0 ||
+            clen == 4 && strncmp(name, "over", 4) == 0 ||
+            clen == 4 && strncmp(name, "wide", 4) == 0 ||
+            clen == 9 && strncmp(name, "overline", 9) == 0 ||
+            clen == 9 && strncmp(name, "underline", 9) == 0 ||
+            clen == 8 && strncmp(name, "overhat", 8) == 0 ||
+            clen == 10 && strncmp(name, "widetilde", 10) == 0 ||
+            clen == 7 && strncmp(name, "widehat", 7) == 0) {
+          if (anki_group(src, len, j, &start, &end)) {
+            clean_group(src, start, end, out, cap, o, cloze_mode, depth);
+            i = end + 1;
+            continue;
+          }
+        }
         if (clen == 4 && strncmp(name, "left", 4) == 0 ||
             clen == 5 && strncmp(name, "right", 5) == 0) {
+          if (j < len && (src[j] == '.' || src[j] == '|' || src[j] == '(' ||
+                          src[j] == ')' || src[j] == '[' || src[j] == ']' ||
+                          src[j] == '{' || src[j] == '}')) {
+            char delim = src[j++];
+            if (delim == '|')
+              anki_emit("|", 1, out, o, cap);
+            else if (delim != '.')
+              anki_emit(&delim, 1, out, o, cap);
+          } else if (j < len && src[j] == '\\' && j + 1 < len &&
+                     (src[j + 1] == '|' || src[j + 1] == '{' ||
+                      src[j + 1] == '}' || src[j + 1] == '\\')) {
+            char delim = src[j + 1];
+            if (delim == '|')
+              anki_emit("‖", strlen("‖"), out, o, cap);
+            else
+              anki_emit(&delim, 1, out, o, cap);
+            j += 2;
+          }
           i = j;
           continue;
         }
         const char *val = NULL;
         if (anki_latex_symbol(name, clen, &val)) {
           anki_emit(val, strlen(val), out, o, cap);
+          if (j < len && src[j] == ' ')
+            j++;
           i = j;
           continue;
         }
         anki_emit(name, clen, out, o, cap);
+        if (j < len && src[j] == ' ')
+          j++;
         i = j;
         continue;
       }

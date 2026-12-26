@@ -2,9 +2,6 @@ local sk = require("skapi")
 
 local tags = {
     { "s", "Skald", sk.rgb(137, 180, 250) },
-    { "pm", "MinecraftModpack", sk.rgb(250, 179, 135) },
-    { "pb", "CocBot", sk.rgb(249, 226, 175) },
-    { "pi", "IndieGame", sk.hex(0x690D13) },
     { "m", "Misc", sk.rgb(225, 225, 225) },
     { "l", "Learning", sk.rgb(166, 227, 161) },
     { "b", "Bored", sk.rgb(203, 166, 247) },
@@ -18,7 +15,6 @@ local tags = {
     { "ne", "NotImplementedYet", sk.rgb(155, 255, 35) },
     { "ft", "Feature", sk.rgb(250, 205, 102) },
     { "c", "Change", sk.rgb(150, 105, 12) },
-    { "sk", "SkApi", sk.rgb(10, 105, 12) },
 }
 
 local function tag_for(flag)

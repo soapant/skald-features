@@ -7,3 +7,4 @@ description = ""
 [depends]
 
 "control_center"
+"volume"

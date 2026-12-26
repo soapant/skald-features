@@ -1,4 +1,4 @@
-#include "core/skapi.h"
+#include <skald.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>

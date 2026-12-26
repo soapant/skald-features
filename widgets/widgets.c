@@ -3,7 +3,7 @@
 #include <string.h>
 #include <stdbool.h>
 #include <time.h>
-#include "core/skapi.h"
+#include <skald.h>
 
 #if defined(_WIN32)
 #include <windows.h>
